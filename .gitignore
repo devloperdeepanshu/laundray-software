@@ -1,0 +1,11 @@
+node_modules/
+client/node_modules/
+client/build/
+client/android/
+client/ios/
+server/node_modules/
+.env
+server/.env
+client/.env
+*.log
+.DS_Store

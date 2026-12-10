@@ -1,0 +1,119 @@
+const assert = require('assert');
+const mongoose = require('mongoose');
+const { createApp } = require('../src/app');
+const Admin = require('../src/models/Admin');
+const Customer = require('../src/models/Customer');
+const Order = require('../src/models/Order');
+const ActivityLog = require('../src/models/ActivityLog');
+const { signToken } = require('../src/middleware/auth');
+const { getSuggestedPrice, CLOTHING_CATEGORIES, SERVICE_TYPES, ITEM_STATUSES } = require('../src/config/constants');
+const { normalizeMobile } = require('../src/utils/customerStats');
+
+async function runVerification() {
+  console.log('1. Verifying Express app initialization...');
+  const app = createApp();
+  assert(app, 'Express app should initialize');
+
+  console.log('2. Verifying pricing and constants...');
+  assert.strictEqual(CLOTHING_CATEGORIES.length, 11);
+  assert.strictEqual(SERVICE_TYPES.length, 6);
+  assert.strictEqual(ITEM_STATUSES.length, 7);
+  assert(getSuggestedPrice('Shirt', 'Wash & Iron') > 0);
+  assert(getSuggestedPrice('Suit', 'Dry Cleaning') > getSuggestedPrice('Shirt', 'Ironing'));
+
+  console.log('3. Verifying Customer & Admin Mongoose schema validation...');
+  const admin = new Admin({
+    name: 'Test Owner',
+    email: 'owner@freshpress.com',
+    password: 'Password123',
+    role: 'owner',
+  });
+  await admin.validate();
+  const token = signToken(admin);
+  assert(typeof token === 'string' && token.split('.').length === 3, 'JWT token should be valid');
+
+  const customer = new Customer({
+    customerId: 'CUST-1001',
+    name: 'Aarav Mehta',
+    mobile: normalizeMobile(' 98765 43210 '),
+  });
+  assert.strictEqual(customer.mobile, '9876543210');
+  await customer.validate();
+
+  console.log('4. Verifying Order financials & individual clothing item status derivation...');
+  const order = new Order({
+    orderId: 'FP-10001',
+    customer: new mongoose.Types.ObjectId(),
+    customerCode: 'CUST-1001',
+    customerName: 'Aarav Mehta',
+    customerMobile: '9876543210',
+    expectedDeliveryDate: new Date(Date.now() + 86400000),
+    discount: 50,
+    advancePayment: 200,
+    subtotal: 0,
+    totalBill: 0,
+    remainingPayment: 0,
+    items: [
+      {
+        category: 'Shirt',
+        name: 'White Formal Shirt',
+        quantity: 2,
+        serviceType: 'Wash & Iron',
+        pricePerItem: 80,
+        totalPrice: 0,
+        status: 'Ready',
+      },
+      {
+        category: 'Suit',
+        name: 'Navy Suit',
+        quantity: 1,
+        serviceType: 'Dry Cleaning',
+        pricePerItem: 450,
+        totalPrice: 0,
+        status: 'Ironing',
+      },
+    ],
+  });
+
+  Order.recalculateOrderFinancials(order);
+  await order.validate();
+
+  assert.strictEqual(order.subtotal, 610);
+  assert.strictEqual(order.totalBill, 560);
+  assert.strictEqual(order.advancePayment, 200);
+  assert.strictEqual(order.remainingPayment, 360);
+  assert.strictEqual(order.paymentStatus, 'Partial');
+  assert.strictEqual(order.status, 'Partially Ready');
+
+  // Move second item to Ready -> Order should automatically become Ready for Pickup
+  order.items[1].status = 'Ready';
+  Order.recalculateOrderFinancials(order);
+  assert.strictEqual(order.status, 'Ready for Pickup');
+
+  // Move all items to Delivered -> Order becomes Delivered
+  order.items[0].status = 'Delivered';
+  order.items[1].status = 'Delivered';
+  Order.recalculateOrderFinancials(order);
+  assert.strictEqual(order.status, 'Delivered');
+
+  // Settle payment
+  order.advancePayment = 560;
+  Order.recalculateOrderFinancials(order);
+  assert.strictEqual(order.remainingPayment, 0);
+  assert.strictEqual(order.paymentStatus, 'Paid');
+
+  console.log('5. Verifying ActivityLog schema...');
+  const act = new ActivityLog({
+    type: 'ORDER_CREATED',
+    message: 'Created FP-10001',
+    orderId: 'FP-10001',
+  });
+  await act.validate();
+
+  console.log('ALL MODULE & DOMAIN VERIFICATION CHECKS PASSED!');
+}
+
+runVerification().catch((err) => {
+  console.error('VERIFICATION FAILED:', err);
+  process.exit(1);
+});

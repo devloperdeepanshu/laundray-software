@@ -1,0 +1,15 @@
+{
+  "appId": "com.freshpress.laundry",
+  "appName": "FreshPress Laundry",
+  "webDir": "build",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "LIGHT",
+      "backgroundColor": "#0F2557"
+    }
+  }
+}
