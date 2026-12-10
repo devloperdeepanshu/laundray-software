@@ -12,7 +12,7 @@ export function getApiBaseUrl() {
   } catch (e) {
     // Ignore storage errors in restricted WebViews
   }
-  return (process.env.REACT_APP_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
+  return (process.env.REACT_APP_API_URL || 'https://laundray-software.onrender.com').replace(/\/+$/, '');
 }
 
 export function setApiBaseUrl(url) {
@@ -50,7 +50,7 @@ export function setStoredToken(token) {
 
 const api = axios.create({
   baseURL: `${getApiBaseUrl()}/api`,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
