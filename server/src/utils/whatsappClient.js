@@ -1,7 +1,10 @@
+const crypto = require('crypto');
 const QRCode = require('qrcode');
 const WhatsAppSession = require('../models/WhatsAppSession');
 const ShopSettings = require('../models/ShopSettings');
 const { getIO } = require('./realtime');
+
+const INSTANCE_ID = crypto.randomUUID();
 
 let sock = null;
 let connectionState = 'disconnected'; // 'disconnected' | 'connecting' | 'qr' | 'connected'
@@ -10,6 +13,7 @@ let linkedPhone = '';
 let linkedName = '';
 let lastError = '';
 let connectingPromise = null;
+let reconnectTimer = null;
 let baileysModulePromise = null;
 
 function getBaileys() {
@@ -34,6 +38,13 @@ function getWhatsAppClientStatus() {
     linkedName,
     lastError,
   };
+}
+
+function clearReconnectTimer() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
 }
 
 async function useMongoAuthState(BufferJSON, initAuthCreds) {
@@ -113,6 +124,8 @@ const silentLogger = {
 };
 
 async function startWhatsAppClient({ forceNew = false } = {}) {
+  clearReconnectTimer();
+
   if (connectingPromise && !forceNew) {
     return connectingPromise;
   }
@@ -123,19 +136,30 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
 
   connectingPromise = (async () => {
     try {
-      if (forceNew && sock) {
+      // Always close any prior socket cleanly before creating a new one
+      if (sock) {
+        const previousSocket = sock;
+        sock = null;
         try {
-          sock.end();
+          previousSocket.ev.removeAllListeners('connection.update');
+          previousSocket.ev.removeAllListeners('creds.update');
+          previousSocket.end();
         } catch (e) {
           // Ignore close errors
         }
-        sock = null;
       }
 
       connectionState = 'connecting';
       latestQrDataUrl = null;
       lastError = '';
       emitWhatsAppStatus();
+
+      // Claim active instance ownership in DB
+      await WhatsAppSession.findByIdAndUpdate(
+        'active_instance',
+        { _id: 'active_instance', data: JSON.stringify({ instanceId: INSTANCE_ID, at: Date.now() }) },
+        { upsert: true }
+      ).catch(() => {});
 
       const baileys = await getBaileys();
       const makeWASocket = baileys.makeWASocket || baileys.default;
@@ -155,7 +179,7 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
         const versionInfo = await fetchLatestBaileysVersion();
         version = versionInfo.version;
       } catch (e) {
-        // Use Baileys built-in fallback version if version fetch fails
+        // Use Baileys built-in fallback version
       }
 
       const socket = makeWASocket({
@@ -176,7 +200,7 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
       socket.ev.on('creds.update', saveCreds);
 
       socket.ev.on('connection.update', async (update) => {
-        // Ignore stale events from a superseded socket instance
+        // Ignore stale events from any superseded socket instance
         if (sock && sock !== socket) return;
 
         const { connection, lastDisconnect, qr } = update;
@@ -204,7 +228,7 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
           const rawJid = socket.user?.id || '';
           linkedPhone = rawJid.split(':')[0].split('@')[0];
           linkedName = socket.user?.name || 'Admin WhatsApp';
-          console.log(`[WhatsApp] Connected as +${linkedPhone} (${linkedName})`);
+          console.log(`[WhatsApp] Connected as +${linkedPhone} (${linkedName}) [${INSTANCE_ID.slice(0, 6)}]`);
           if (linkedPhone) {
             ShopSettings.findOneAndUpdate(
               { key: 'default', $or: [{ adminWhatsappNumber: '' }, { adminWhatsappNumber: { $exists: false } }] },
@@ -217,6 +241,9 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
         if (connection === 'close') {
           const statusCode = lastDisconnect?.error?.output?.statusCode;
           const loggedOut = statusCode === DisconnectReason.loggedOut;
+          const isConflict =
+            statusCode === DisconnectReason.connectionReplaced ||
+            String(lastDisconnect?.error?.message || '').toLowerCase().includes('conflict');
 
           if (sock === socket) {
             sock = null;
@@ -230,17 +257,41 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
             lastError = 'WhatsApp session was logged out from phone. Please scan QR again.';
             await WhatsAppSession.deleteMany({});
             emitWhatsAppStatus();
-          } else {
+            return;
+          }
+
+          if (isConflict) {
+            // Do NOT auto-reconnect on 440 conflict to prevent infinite ping-pong with another server!
             connectionState = 'disconnected';
-            lastError = lastDisconnect?.error?.message || 'Connection closed.';
+            lastError =
+              'Conflict: Another server (e.g. local PC or old deploy) is using this WhatsApp session. Stop the other server and click Reconnect.';
             emitWhatsAppStatus();
-            // Auto-reconnect if credentials still exist
-            const saved = await hasSavedSession();
-            if (saved) {
-              setTimeout(() => {
-                startWhatsAppClient().catch(() => {});
-              }, 3000);
-            }
+            return;
+          }
+
+          connectionState = 'disconnected';
+          lastError = lastDisconnect?.error?.message || 'Connection closed.';
+          emitWhatsAppStatus();
+
+          // Auto-reconnect on normal network drops or 515 restartRequired if this instance still owns the lease
+          const saved = await hasSavedSession();
+          if (saved) {
+            clearReconnectTimer();
+            const delayMs = statusCode === DisconnectReason.restartRequired ? 1000 : 4000;
+            reconnectTimer = setTimeout(async () => {
+              const lease = await WhatsAppSession.findById('active_instance').lean().catch(() => null);
+              if (lease) {
+                try {
+                  const parsed = JSON.parse(lease.data);
+                  if (parsed.instanceId && parsed.instanceId !== INSTANCE_ID) {
+                    return; // Another server took over
+                  }
+                } catch (e) {
+                  // Ignore parse errors
+                }
+              }
+              startWhatsAppClient().catch(() => {});
+            }, delayMs);
           }
         }
       });
@@ -260,11 +311,14 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
 }
 
 async function disconnectWhatsAppClient({ clearSession = true } = {}) {
+  clearReconnectTimer();
   try {
     if (sock) {
       if (clearSession) {
         await sock.logout().catch(() => {});
       }
+      sock.ev.removeAllListeners('connection.update');
+      sock.ev.removeAllListeners('creds.update');
       sock.end();
     }
   } catch (e) {
@@ -285,7 +339,7 @@ async function disconnectWhatsAppClient({ clearSession = true } = {}) {
 
 async function sendWhatsAppWebMessage(customerPhone, message) {
   if (!sock || connectionState !== 'connected') {
-    throw new Error('Admin WhatsApp is not linked yet. Scan the QR code in Settings first.');
+    throw new Error('Admin WhatsApp is not connected right now. Check Settings.');
   }
   const cleanDigits = String(customerPhone || '').replace(/\D/g, '');
   if (!cleanDigits) {
@@ -308,8 +362,13 @@ async function autoRestoreWhatsAppIfLinked() {
   try {
     const saved = await hasSavedSession();
     if (saved) {
-      console.log('[WhatsApp] Restoring saved Admin WhatsApp Web session...');
-      await startWhatsAppClient();
+      console.log('[WhatsApp] Saved Admin WhatsApp session found. Restoring in 4s...');
+      clearReconnectTimer();
+      reconnectTimer = setTimeout(() => {
+        startWhatsAppClient().catch((err) => {
+          console.warn('[WhatsApp] Auto-restore failed:', err.message);
+        });
+      }, 4000);
     }
   } catch (err) {
     console.warn('[WhatsApp] Auto-restore skipped:', err.message);
