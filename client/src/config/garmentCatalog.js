@@ -1,0 +1,63 @@
+export const CATALOG_GROUPS = [
+  { id: 'all', label: 'All Items' },
+  { id: 'mens', label: "Men's Wear" },
+  { id: 'womens', label: "Women's Wear" },
+  { id: 'household', label: 'Household' },
+  { id: 'shoes_bags', label: 'Shoes & Bags' },
+  { id: 'steam_kg', label: 'Steam & Per Kg' },
+];
+
+export const VISUAL_CATALOG_ITEMS = [
+  // Men's Wear
+  { id: 'shirt-dc', group: 'mens', category: 'Shirt', name: 'Shirt / Formal Shirt', serviceType: 'Dry Cleaning', pricePerItem: 100, tag: 'Men' },
+  { id: 'tshirt-dc', group: 'mens', category: 'T-Shirt', name: 'T-Shirt / Short', serviceType: 'Dry Cleaning', pricePerItem: 100, tag: 'Men' },
+  { id: 'trouser-dc', group: 'mens', category: 'Trouser', name: 'Trousers', serviceType: 'Dry Cleaning', pricePerItem: 100, tag: 'Men' },
+  { id: 'jeans-dc', group: 'mens', category: 'Jeans', name: 'Jeans', serviceType: 'Dry Cleaning', pricePerItem: 100, tag: 'Men' },
+  { id: 'blazer-dc', group: 'mens', category: 'Blazer', name: 'Blazer', serviceType: 'Dry Cleaning', pricePerItem: 250, tag: 'Men' },
+  { id: 'suit-2pc', group: 'mens', category: 'Suit', name: "Men's Suit (2 Pcs)", serviceType: 'Dry Cleaning', pricePerItem: 300, tag: 'Men' },
+  { id: 'suit-3pc', group: 'mens', category: 'Suit', name: "Men's Suit (3 Pcs)", serviceType: 'Dry Cleaning', pricePerItem: 500, tag: 'Men' },
+  { id: 'kurta-pajama', group: 'mens', category: 'Kurta Pajama', name: 'Kurta Pajama', serviceType: 'Dry Cleaning', pricePerItem: 200, tag: 'Men' },
+  { id: 'jacket-sweat', group: 'mens', category: 'Jacket / Sweatshirt', name: 'Jacket / Sweatshirt', serviceType: 'Dry Cleaning', pricePerItem: 250, tag: 'Men' },
+  { id: 'sherwani', group: 'mens', category: 'Sherwani', name: 'Sherwani', serviceType: 'Dry Cleaning', pricePerItem: 500, tag: 'Men' },
+  { id: 'leather-jacket', group: 'mens', category: 'Leather Jacket', name: 'Leather Jacket', serviceType: 'Dry Cleaning', pricePerItem: 800, tag: 'Men' },
+  { id: 'indowestern', group: 'mens', category: 'Indowestern Suit', name: 'Indowestern Suit', serviceType: 'Dry Cleaning', pricePerItem: 400, tag: 'Men' },
+
+  // Women's Wear
+  { id: 'ladies-suit', group: 'womens', category: 'Ladies Suit', name: 'Ladies Suit', serviceType: 'Dry Cleaning', pricePerItem: 200, tag: 'Women' },
+  { id: 'ladies-suit-heavy', group: 'womens', category: 'Ladies Suit', name: 'Ladies Suit (Heavy)', serviceType: 'Dry Cleaning', pricePerItem: 300, tag: 'Women' },
+  { id: 'lehenga-light', group: 'womens', category: 'Lehenga', name: 'Lehenga', serviceType: 'Dry Cleaning', pricePerItem: 300, tag: 'Women' },
+  { id: 'lehenga-heavy', group: 'womens', category: 'Lehenga', name: 'Lehenga (Heavy)', serviceType: 'Dry Cleaning', pricePerItem: 400, tag: 'Women' },
+  { id: 'saree-dc', group: 'womens', category: 'Saree', name: 'Saree (Dryclean)', serviceType: 'Dry Cleaning', pricePerItem: 200, tag: 'Women' },
+  { id: 'blouse', group: 'womens', category: 'Blouse', name: 'Blouse', serviceType: 'Dry Cleaning', pricePerItem: 80, tag: 'Women' },
+  { id: 'dupatta', group: 'womens', category: 'Dupatta', name: 'Dupatta', serviceType: 'Dry Cleaning', pricePerItem: 60, tag: 'Women' },
+  { id: 'dress-gown', group: 'womens', category: 'Dress / Gown', name: 'Dress / Gown', serviceType: 'Dry Cleaning', pricePerItem: 200, tag: 'Women' },
+  { id: 'long-coat', group: 'womens', category: 'Long Coat', name: 'Long Coat', serviceType: 'Dry Cleaning', pricePerItem: 400, tag: 'Women' },
+
+  // Household
+  { id: 'blanket-s', group: 'household', category: 'Blanket', name: 'Blanket (Single)', serviceType: 'Dry Cleaning', pricePerItem: 250, tag: 'Home' },
+  { id: 'blanket-d', group: 'household', category: 'Blanket', name: 'Blanket (Double)', serviceType: 'Dry Cleaning', pricePerItem: 350, tag: 'Home' },
+  { id: 'quilt-s', group: 'household', category: 'Quilt', name: 'Quilt (Single)', serviceType: 'Dry Cleaning', pricePerItem: 200, tag: 'Home' },
+  { id: 'quilt-d', group: 'household', category: 'Quilt', name: 'Quilt (Double)', serviceType: 'Dry Cleaning', pricePerItem: 400, tag: 'Home' },
+  { id: 'bedsheet-s', group: 'household', category: 'Bedsheet', name: 'Bedsheet (Single)', serviceType: 'Wash & Iron', pricePerItem: 70, tag: 'Home' },
+  { id: 'bedsheet-d', group: 'household', category: 'Bedsheet', name: 'Bedsheet (Double)', serviceType: 'Wash & Iron', pricePerItem: 120, tag: 'Home' },
+  { id: 'curtain-wi', group: 'household', category: 'Curtain', name: 'Curtain (Wash & Iron)', serviceType: 'Wash & Iron', pricePerItem: 60, tag: 'Home' },
+  { id: 'curtain-dc', group: 'household', category: 'Curtain', name: 'Curtain (Dryclean)', serviceType: 'Dry Cleaning', pricePerItem: 100, tag: 'Home' },
+
+  // Footwear & Bags
+  { id: 'sneakers', group: 'shoes_bags', category: 'Shoes / Footwear', name: 'Sneaker / Sports Shoes', serviceType: 'Shoe / Bag Care', pricePerItem: 200, tag: 'Shoes' },
+  { id: 'suede-boot', group: 'shoes_bags', category: 'Shoes / Footwear', name: 'Suede / Boot', serviceType: 'Shoe / Bag Care', pricePerItem: 250, tag: 'Shoes' },
+  { id: 'leather-boot', group: 'shoes_bags', category: 'Shoes / Footwear', name: 'Leather Boots', serviceType: 'Shoe / Bag Care', pricePerItem: 300, tag: 'Shoes' },
+  { id: 'handbag', group: 'shoes_bags', category: 'Bag / Suitcase', name: 'Handbag', serviceType: 'Shoe / Bag Care', pricePerItem: 200, tag: 'Bags' },
+  { id: 'laptop-bag', group: 'shoes_bags', category: 'Bag / Suitcase', name: 'Laptop Backpack', serviceType: 'Shoe / Bag Care', pricePerItem: 300, tag: 'Bags' },
+  { id: 'suitcase-m', group: 'shoes_bags', category: 'Bag / Suitcase', name: 'Suitcase (M)', serviceType: 'Shoe / Bag Care', pricePerItem: 400, tag: 'Bags' },
+
+  // Steam Iron, Chark & Per Kg
+  { id: 'steam-shirt', group: 'steam_kg', category: 'Shirt', name: 'Steam Iron (Per Piece)', serviceType: 'Steam Iron', pricePerItem: 20, tag: 'Steam' },
+  { id: 'steam-saree', group: 'steam_kg', category: 'Saree', name: 'Saree (Steam Iron)', serviceType: 'Steam Iron', pricePerItem: 70, tag: 'Steam' },
+  { id: 'steam-lehenga', group: 'steam_kg', category: 'Lehenga', name: 'Lehenga (Steam Iron)', serviceType: 'Steam Iron', pricePerItem: 100, tag: 'Steam' },
+  { id: 'steam-kurta', group: 'steam_kg', category: 'Kurta Pajama', name: 'Kurta Pajama (Steam)', serviceType: 'Steam Iron', pricePerItem: 40, tag: 'Steam' },
+  { id: 'chark-shirt', group: 'steam_kg', category: 'Shirt', name: 'Shirt + Stiffner (Chark)', serviceType: 'Stiffner (Chark)', pricePerItem: 40, tag: 'Chark' },
+  { id: 'kg-wash-fold', group: 'steam_kg', category: 'Laundry (Per Kg)', name: 'Wash & Fold (Per Kg)', serviceType: 'Wash & Fold', pricePerItem: 60, tag: 'Per Kg' },
+  { id: 'kg-wash-iron', group: 'steam_kg', category: 'Laundry (Per Kg)', name: 'Wash & Iron (Per Kg)', serviceType: 'Wash & Iron', pricePerItem: 90, tag: 'Per Kg' },
+  { id: 'kg-wash-steam', group: 'steam_kg', category: 'Laundry (Per Kg)', name: 'Wash & Steam Iron (Kg)', serviceType: 'Wash & Steam Iron', pricePerItem: 120, tag: 'Per Kg' },
+];

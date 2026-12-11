@@ -36,6 +36,7 @@ import {
   formatDateTime,
 } from '../../config/constants';
 import StatusBadge from '../../components/common/StatusBadge';
+import GarmentVisual from '../../components/common/GarmentVisual';
 import ServerConfigModal from '../../components/common/ServerConfigModal';
 import EmptyState from '../../components/common/EmptyState';
 
@@ -513,16 +514,19 @@ export default function CustomerPortalPage() {
                       className="p-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
-                              {item.quantity}x {item.name}
-                            </h3>
-                            <StatusBadge status={item.status} size="xs" />
+                        <div className="flex items-start gap-3">
+                          <GarmentVisual category={item.category} size="sm" />
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                                {item.quantity}x {item.name}
+                              </h3>
+                              <StatusBadge status={item.status} size="xs" />
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                              {item.category} · {item.serviceType}
+                            </p>
                           </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                            {item.category} · {item.serviceType}
-                          </p>
                         </div>
                         <div className="text-right shrink-0">
                           <div className="text-sm font-extrabold text-slate-900 dark:text-white">

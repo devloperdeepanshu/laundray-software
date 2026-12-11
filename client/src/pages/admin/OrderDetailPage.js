@@ -29,6 +29,7 @@ import {
   formatDateTime,
 } from '../../config/constants';
 import StatusBadge from '../../components/common/StatusBadge';
+import GarmentVisual from '../../components/common/GarmentVisual';
 import Modal from '../../components/common/Modal';
 import EmptyState from '../../components/common/EmptyState';
 import { ListRowsSkeleton } from '../../components/common/LoadingSkeleton';
@@ -471,11 +472,10 @@ export default function OrderDetailPage() {
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-extrabold text-xs text-[#0F2557] dark:text-sky-300 shrink-0">
-                      #{idx + 1}
-                    </div>
+                    <GarmentVisual category={item.category} size="sm" />
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-extrabold text-slate-400">#{idx + 1}</span>
                         <h3 className="font-bold text-base text-slate-900 dark:text-white">
                           {item.name}
                         </h3>
