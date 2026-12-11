@@ -23,6 +23,7 @@ import {
   Truck,
   Zap,
   MapPin,
+  MessageCircle,
 } from 'lucide-react';
 import { portalApi } from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -62,6 +63,18 @@ export default function CustomerPortalPage() {
   const [activeRateTab, setActiveRateTab] = useState(SHOP_CONFIG.rateSections[0].id);
   const [serverModalOpen, setServerModalOpen] = useState(false);
   const [liveConnected, setLiveConnected] = useState(false);
+  const [shopWhatsApp, setShopWhatsApp] = useState('');
+
+  useEffect(() => {
+    portalApi
+      .getCatalog()
+      .then((res) => {
+        if (res?.shop?.whatsappLinkNumber) {
+          setShopWhatsApp(res.shop.whatsappLinkNumber);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const performOrderTrack = useCallback(async (idToTrack) => {
     const clean = String(idToTrack || '').trim().toUpperCase();
@@ -737,12 +750,27 @@ export default function CustomerPortalPage() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 py-6 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-teal-600" />
             {SHOP_CONFIG.name} · {SHOP_CONFIG.fullLocation}
           </div>
-          <div>{SHOP_CONFIG.tagline}</div>
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            <span>{SHOP_CONFIG.tagline}</span>
+            {shopWhatsApp && (
+              <a
+                href={`https://wa.me/${shopWhatsApp}?text=${encodeURIComponent(
+                  `Hello ${SHOP_CONFIG.name}, I would like to book a pickup / inquire about an order.`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition-colors"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                WhatsApp Shop
+              </a>
+            )}
+          </div>
         </div>
       </footer>
 

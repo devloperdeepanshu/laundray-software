@@ -108,6 +108,13 @@ export const ordersApi = {
     api.patch(`/orders/${orderId}/status`, payload).then((r) => r.data),
   recordPayment: (orderId, payload) =>
     api.post(`/orders/${orderId}/payments`, payload).then((r) => r.data),
+  notifyWhatsApp: (orderId, payload = {}) =>
+    api.post(`/orders/${orderId}/notify-whatsapp`, payload).then((r) => r.data),
+};
+
+export const settingsApi = {
+  get: () => api.get('/settings').then((r) => r.data),
+  update: (payload) => api.put('/settings', payload).then((r) => r.data),
 };
 
 export const portalApi = {

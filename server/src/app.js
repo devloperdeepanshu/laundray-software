@@ -8,6 +8,7 @@ const dashboardRoutes = require('./routes/dashboard');
 const customerRoutes = require('./routes/customers');
 const orderRoutes = require('./routes/orders');
 const portalRoutes = require('./routes/portal');
+const settingsRoutes = require('./routes/settings');
 
 function createApp() {
   const app = express();
@@ -58,6 +59,7 @@ function createApp() {
   app.use('/api/customers', customerRoutes);
   app.use('/api/orders', orderRoutes);
   app.use('/api/portal', portalRoutes);
+  app.use('/api/settings', settingsRoutes);
 
   // 404 handler
   app.use((req, res) => {

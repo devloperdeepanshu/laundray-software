@@ -1,0 +1,96 @@
+const mongoose = require('mongoose');
+
+const ShopSettingsSchema = new mongoose.Schema(
+  {
+    key: {
+      type: String,
+      default: 'default',
+      unique: true,
+    },
+    shopName: {
+      type: String,
+      default: 'Xpress Laundry & Drycleaners',
+      trim: true,
+    },
+    adminWhatsappNumber: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    defaultCountryCode: {
+      type: String,
+      default: '91',
+      trim: true,
+    },
+    whatsappEnabled: {
+      type: Boolean,
+      default: true,
+    },
+    notifyOnItemStatusChange: {
+      type: Boolean,
+      default: false,
+    },
+    notifyOnOrderStatusChange: {
+      type: Boolean,
+      default: true,
+    },
+    whatsappProvider: {
+      type: String,
+      enum: ['direct', 'meta_cloud', 'webhook'],
+      default: 'direct',
+    },
+    metaPhoneNumberId: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    metaAccessToken: {
+      type: String,
+      default: '',
+      trim: true,
+      select: false,
+    },
+    metaTemplateName: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    webhookUrl: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    webhookSecret: {
+      type: String,
+      default: '',
+      trim: true,
+      select: false,
+    },
+  },
+  { timestamps: true }
+);
+
+ShopSettingsSchema.statics.getSettings = async function getSettings({ includeSecrets = false } = {}) {
+  const query = this.findOne({ key: 'default' });
+  if (includeSecrets) {
+    query.select('+metaAccessToken +webhookSecret');
+  }
+  let doc = await query;
+  if (!doc) {
+    doc = await this.create({
+      key: 'default',
+      adminWhatsappNumber: process.env.ADMIN_WHATSAPP_NUMBER || '',
+      whatsappProvider: process.env.WHATSAPP_PROVIDER || 'direct',
+      metaPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
+      metaAccessToken: process.env.WHATSAPP_ACCESS_TOKEN || '',
+      webhookUrl: process.env.WHATSAPP_WEBHOOK_URL || '',
+      webhookSecret: process.env.WHATSAPP_WEBHOOK_SECRET || '',
+    });
+    if (!includeSecrets) {
+      doc = await this.findOne({ key: 'default' });
+    }
+  }
+  return doc;
+};
+
+module.exports = mongoose.model('ShopSettings', ShopSettingsSchema);

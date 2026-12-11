@@ -15,6 +15,8 @@ import {
   FileText,
   Sparkles,
   Receipt,
+  MessageCircle,
+  ExternalLink,
 } from 'lucide-react';
 import { ordersApi } from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -50,6 +52,15 @@ export default function OrderDetailPage() {
 
   // Receipt modal
   const [receiptOpen, setReceiptOpen] = useState(false);
+
+  // WhatsApp notification modal
+  const [waModal, setWaModal] = useState({
+    open: false,
+    customerPhone: '',
+    adminWhatsappNumber: '',
+    message: '',
+  });
+  const [sendingWa, setSendingWa] = useState(false);
 
   const loadOrder = useCallback(async () => {
     try {
@@ -88,12 +99,35 @@ export default function OrderDetailPage() {
     };
   }, [order?.orderId]);
 
+  const handleWhatsAppResult = useCallback(
+    (wa) => {
+      if (!wa || !wa.enabled) return;
+      if (wa.autoSent) {
+        showToast(`WhatsApp status message sent automatically to ${order?.customerMobile}.`);
+        return;
+      }
+      if (wa.error) {
+        showToast(`WhatsApp API error: ${wa.error}. You can still send via WhatsApp app.`, 'error');
+      }
+      if (wa.promptRecommended && wa.message) {
+        setWaModal({
+          open: true,
+          customerPhone: wa.customerPhone || '',
+          adminWhatsappNumber: wa.adminWhatsappNumber || '',
+          message: wa.message,
+        });
+      }
+    },
+    [order?.customerMobile, showToast]
+  );
+
   const handleItemStatusChange = async (itemId, status) => {
     setUpdatingItemId(itemId);
     try {
       const res = await ordersApi.updateItemStatus(order.orderId, itemId, { status });
       setOrder(res.order);
       showToast(`Updated "${res.updatedItem.name}" → ${status}`);
+      handleWhatsAppResult(res.whatsappNotification);
     } catch (err) {
       showToast(err.message || 'Failed to update garment status.', 'error');
     } finally {
@@ -113,6 +147,7 @@ export default function OrderDetailPage() {
       const res = await ordersApi.bulkUpdateItems(order.orderId, status);
       setOrder(res.order);
       showToast(`All garments marked as ${status}.`);
+      handleWhatsAppResult(res.whatsappNotification);
     } catch (err) {
       showToast(err.message || 'Bulk update failed.', 'error');
     }
@@ -123,8 +158,32 @@ export default function OrderDetailPage() {
       const res = await ordersApi.updateOrderStatus(order.orderId, { status });
       setOrder(res.order);
       showToast(`Order status set to ${status}.`);
+      handleWhatsAppResult(res.whatsappNotification);
     } catch (err) {
       showToast(err.message || 'Status update failed.', 'error');
+    }
+  };
+
+  const handleOpenManualWhatsApp = async () => {
+    setSendingWa(true);
+    try {
+      const res = await ordersApi.notifyWhatsApp(order.orderId);
+      setOrder(res.order);
+      const wa = res.whatsappNotification;
+      if (wa?.autoSent) {
+        showToast(`WhatsApp update sent automatically to ${order.customerMobile}.`);
+      } else if (wa) {
+        setWaModal({
+          open: true,
+          customerPhone: wa.customerPhone || '',
+          adminWhatsappNumber: wa.adminWhatsappNumber || '',
+          message: wa.message || '',
+        });
+      }
+    } catch (err) {
+      showToast(err.message || 'Could not prepare WhatsApp message.', 'error');
+    } finally {
+      setSendingWa(false);
     }
   };
 
@@ -213,6 +272,15 @@ export default function OrderDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={sendingWa}
+            onClick={handleOpenManualWhatsApp}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md disabled:opacity-60"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            {sendingWa ? 'Preparing...' : 'WhatsApp Customer'}
+          </button>
           <button
             type="button"
             onClick={copyTrackingLink}
@@ -655,6 +723,63 @@ export default function OrderDetailPage() {
               <Share2 className="w-4 h-4" />
               Copy Customer Tracking Link
             </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* WhatsApp Quick-Send Modal (from Admin's WhatsApp Number) */}
+      <Modal
+        isOpen={waModal.open}
+        onClose={() => setWaModal((m) => ({ ...m, open: false }))}
+        title="Send WhatsApp Status Update"
+        subtitle={`To ${order.customerName} (${order.customerMobile})${
+          waModal.adminWhatsappNumber ? ` · From Admin: ${waModal.adminWhatsappNumber}` : ''
+        }`}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+              Message Preview (Editable)
+            </label>
+            <textarea
+              rows={7}
+              value={waModal.message}
+              onChange={(e) => setWaModal((m) => ({ ...m, message: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium leading-relaxed"
+            />
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(waModal.message);
+                  showToast('WhatsApp message copied!');
+                } catch (e) {
+                  showToast('Unable to copy automatically.', 'error');
+                }
+              }}
+              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
+            >
+              Copy Text
+            </button>
+
+            <a
+              href={
+                waModal.customerPhone
+                  ? `https://wa.me/${waModal.customerPhone}?text=${encodeURIComponent(waModal.message)}`
+                  : '#'
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setWaModal((m) => ({ ...m, open: false }))}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-md"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>Open Admin WhatsApp & Send</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
           </div>
         </div>
       </Modal>

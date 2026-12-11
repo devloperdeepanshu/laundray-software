@@ -7,8 +7,10 @@ import {
   Users,
   Save,
   CheckCircle2,
+  MessageCircle,
+  Send,
 } from 'lucide-react';
-import { authApi } from '../../services/api';
+import { authApi, settingsApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { SHOP_CONFIG } from '../../config/shopConfig';
@@ -34,10 +36,43 @@ export default function SettingsPage() {
   });
   const [addingStaff, setAddingStaff] = useState(false);
 
+  // WhatsApp settings state
+  const [waSettings, setWaSettings] = useState({
+    shopName: SHOP_CONFIG.name,
+    adminWhatsappNumber: '',
+    defaultCountryCode: '91',
+    whatsappEnabled: true,
+    notifyOnOrderStatusChange: true,
+    notifyOnItemStatusChange: false,
+    whatsappProvider: 'direct',
+    metaPhoneNumberId: '',
+    metaAccessToken: '',
+    metaTemplateName: '',
+    webhookUrl: '',
+    webhookSecret: '',
+    hasMetaAccessToken: false,
+    hasWebhookSecret: false,
+  });
+  const [savingWa, setSavingWa] = useState(false);
+
   useEffect(() => {
     authApi
       .listStaff()
       .then((res) => setStaffList(res.staff || []))
+      .catch(() => {});
+
+    settingsApi
+      .get()
+      .then((res) => {
+        if (res.settings) {
+          setWaSettings((prev) => ({
+            ...prev,
+            ...res.settings,
+            metaAccessToken: '',
+            webhookSecret: '',
+          }));
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -59,6 +94,27 @@ export default function SettingsPage() {
       showToast(err.message || 'Failed to update profile.', 'error');
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleWhatsAppSave = async (e) => {
+    e.preventDefault();
+    setSavingWa(true);
+    try {
+      const res = await settingsApi.update(waSettings);
+      if (res.settings) {
+        setWaSettings((prev) => ({
+          ...prev,
+          ...res.settings,
+          metaAccessToken: '',
+          webhookSecret: '',
+        }));
+      }
+      showToast('WhatsApp notification settings saved!');
+    } catch (err) {
+      showToast(err.message || 'Failed to save WhatsApp settings.', 'error');
+    } finally {
+      setSavingWa(false);
     }
   };
 
@@ -84,9 +140,215 @@ export default function SettingsPage() {
           Shop & Account Settings
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          {SHOP_CONFIG.name} · Manage your password, profile, and staff accounts
+          {SHOP_CONFIG.name} · Configure WhatsApp alerts, password, and staff accounts
         </p>
       </div>
+
+      {/* WhatsApp Notification Settings Card */}
+      <form
+        onSubmit={handleWhatsAppSave}
+        className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-100 dark:border-slate-800 shadow-soft space-y-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <MessageCircle className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                WhatsApp Customer Notifications
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Notify customers from the Admin&apos;s WhatsApp number whenever order status changes
+              </p>
+            </div>
+          </div>
+
+          <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold">
+            <input
+              type="checkbox"
+              checked={waSettings.whatsappEnabled}
+              onChange={(e) =>
+                setWaSettings((s) => ({ ...s, whatsappEnabled: e.target.checked }))
+              }
+              className="w-4 h-4 rounded accent-emerald-600"
+            />
+            <span>Enable WhatsApp Alerts</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Admin&apos;s WhatsApp Number
+            </label>
+            <input
+              type="tel"
+              value={waSettings.adminWhatsappNumber}
+              onChange={(e) =>
+                setWaSettings((s) => ({ ...s, adminWhatsappNumber: e.target.value }))
+              }
+              placeholder="e.g. 9876543210"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+            />
+            <p className="text-[11px] text-slate-400 mt-1">
+              Included in messages & Customer Portal contact button
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Country Code
+            </label>
+            <input
+              type="text"
+              value={waSettings.defaultCountryCode}
+              onChange={(e) =>
+                setWaSettings((s) => ({ ...s, defaultCountryCode: e.target.value }))
+              }
+              placeholder="91"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Delivery Mode
+            </label>
+            <select
+              value={waSettings.whatsappProvider}
+              onChange={(e) =>
+                setWaSettings((s) => ({ ...s, whatsappProvider: e.target.value }))
+              }
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold"
+            >
+              <option value="direct">Admin WhatsApp App / Web (1-Tap Send)</option>
+              <option value="meta_cloud">Meta WhatsApp Cloud API (Auto-Send)</option>
+              <option value="webhook">Custom Webhook / Gateway (Auto-Send)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Trigger Toggles */}
+        <div className="flex flex-wrap items-center gap-5 pt-1">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={waSettings.notifyOnOrderStatusChange}
+              onChange={(e) =>
+                setWaSettings((s) => ({ ...s, notifyOnOrderStatusChange: e.target.checked }))
+              }
+              className="w-4 h-4 rounded accent-blue-600"
+            />
+            <span>Notify on Order Status Change (e.g. Ready for Pickup, Delivered)</span>
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={waSettings.notifyOnItemStatusChange}
+              onChange={(e) =>
+                setWaSettings((s) => ({ ...s, notifyOnItemStatusChange: e.target.checked }))
+              }
+              className="w-4 h-4 rounded accent-blue-600"
+            />
+            <span>Notify on Every Individual Garment Status Change</span>
+          </label>
+        </div>
+
+        {/* Conditional Provider Credentials */}
+        {waSettings.whatsappProvider === 'meta_cloud' && (
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                Meta Phone Number ID
+              </label>
+              <input
+                type="text"
+                value={waSettings.metaPhoneNumberId}
+                onChange={(e) =>
+                  setWaSettings((s) => ({ ...s, metaPhoneNumberId: e.target.value }))
+                }
+                placeholder="e.g. 123456789012345"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                Meta Access Token {waSettings.hasMetaAccessToken && '(Saved)'}
+              </label>
+              <input
+                type="password"
+                value={waSettings.metaAccessToken}
+                onChange={(e) =>
+                  setWaSettings((s) => ({ ...s, metaAccessToken: e.target.value }))
+                }
+                placeholder={waSettings.hasMetaAccessToken ? 'Leave blank to keep existing' : 'EAAG...'}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                Approved Template Name (Optional)
+              </label>
+              <input
+                type="text"
+                value={waSettings.metaTemplateName}
+                onChange={(e) =>
+                  setWaSettings((s) => ({ ...s, metaTemplateName: e.target.value }))
+                }
+                placeholder="Blank = free-form text"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+              />
+            </div>
+          </div>
+        )}
+
+        {waSettings.whatsappProvider === 'webhook' && (
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                Webhook POST URL (Wati / Interakt / Twilio / n8n)
+              </label>
+              <input
+                type="url"
+                value={waSettings.webhookUrl}
+                onChange={(e) => setWaSettings((s) => ({ ...s, webhookUrl: e.target.value }))}
+                placeholder="https://your-gateway.example.com/whatsapp"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                Webhook Secret / Bearer Token {waSettings.hasWebhookSecret && '(Saved)'}
+              </label>
+              <input
+                type="password"
+                value={waSettings.webhookSecret}
+                onChange={(e) =>
+                  setWaSettings((s) => ({ ...s, webhookSecret: e.target.value }))
+                }
+                placeholder={waSettings.hasWebhookSecret ? 'Leave blank to keep existing' : 'Optional secret'}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            In <strong>1-Tap Send</strong> mode, changing order status opens a ready-to-send
+            WhatsApp message directly from the admin&apos;s own WhatsApp app.
+          </p>
+          <button
+            type="submit"
+            disabled={savingWa}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md disabled:opacity-60 shrink-0"
+          >
+            <Send className="w-4 h-4" />
+            <span>{savingWa ? 'Saving...' : 'Save WhatsApp Settings'}</span>
+          </button>
+        </div>
+      </form>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Profile & Password */}

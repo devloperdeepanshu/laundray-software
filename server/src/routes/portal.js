@@ -1,7 +1,9 @@
 const express = require('express');
 const Order = require('../models/Order');
 const Customer = require('../models/Customer');
+const ShopSettings = require('../models/ShopSettings');
 const { normalizeMobile } = require('../utils/customerStats');
+const { normalizeWhatsAppPhone } = require('../utils/whatsapp');
 const {
   CLOTHING_CATEGORIES,
   ACTIVE_SERVICE_TYPES,
@@ -48,23 +50,35 @@ function formatPublicOrder(order) {
 }
 
 // GET /api/portal/catalog
-router.get('/catalog', (req, res) => {
-  const rateCard = CLOTHING_CATEGORIES.filter((c) => c !== 'Other').map((category) => {
-    const prices = {};
-    for (const service of ACTIVE_SERVICE_TYPES) {
-      prices[service] = getSuggestedPrice(category, service);
-    }
-    return { category, prices };
-  });
+router.get('/catalog', async (req, res, next) => {
+  try {
+    const settings = await ShopSettings.getSettings();
+    const rateCard = CLOTHING_CATEGORIES.filter((c) => c !== 'Other').map((category) => {
+      const prices = {};
+      for (const service of ACTIVE_SERVICE_TYPES) {
+        prices[service] = getSuggestedPrice(category, service);
+      }
+      return { category, prices };
+    });
 
-  res.json({
-    shop: SHOP_INFO,
-    categories: CLOTHING_CATEGORIES,
-    services: ACTIVE_SERVICE_TYPES,
-    itemStatuses: ITEM_STATUSES,
-    orderStatuses: ORDER_STATUSES,
-    rateCard,
-  });
+    res.json({
+      shop: {
+        ...SHOP_INFO,
+        whatsappNumber: settings.adminWhatsappNumber || '',
+        whatsappLinkNumber: normalizeWhatsAppPhone(
+          settings.adminWhatsappNumber,
+          settings.defaultCountryCode || '91'
+        ),
+      },
+      categories: CLOTHING_CATEGORIES,
+      services: ACTIVE_SERVICE_TYPES,
+      itemStatuses: ITEM_STATUSES,
+      orderStatuses: ORDER_STATUSES,
+      rateCard,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/portal/track/:orderId

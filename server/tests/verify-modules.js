@@ -5,7 +5,13 @@ const Admin = require('../src/models/Admin');
 const Customer = require('../src/models/Customer');
 const Order = require('../src/models/Order');
 const ActivityLog = require('../src/models/ActivityLog');
+const ShopSettings = require('../src/models/ShopSettings');
 const { signToken } = require('../src/middleware/auth');
+const {
+  normalizeWhatsAppPhone,
+  buildOrderStatusMessage,
+  buildWaMeUrl,
+} = require('../src/utils/whatsapp');
 const {
   getSuggestedPrice,
   CLOTHING_CATEGORIES,
@@ -108,13 +114,28 @@ async function runVerification() {
   assert.strictEqual(order.remainingPayment, 0);
   assert.strictEqual(order.paymentStatus, 'Paid');
 
-  console.log('5. Verifying ActivityLog schema...');
+  console.log('5. Verifying ActivityLog & ShopSettings schemas...');
   const act = new ActivityLog({
     type: 'ORDER_CREATED',
     message: 'Created FP-10001',
     orderId: 'FP-10001',
   });
   await act.validate();
+
+  const shopSettings = new ShopSettings({
+    adminWhatsappNumber: '9876543210',
+    whatsappProvider: 'direct',
+  });
+  await shopSettings.validate();
+
+  console.log('6. Verifying WhatsApp phone normalization & message builder...');
+  assert.strictEqual(normalizeWhatsAppPhone('98765 43210', '91'), '919876543210');
+  assert.strictEqual(normalizeWhatsAppPhone('+91-9876543210', '91'), '919876543210');
+  const msg = buildOrderStatusMessage(order, { settings: shopSettings });
+  assert(msg.includes('FP-10001'));
+  assert(msg.includes('Aarav Mehta'));
+  const waUrl = buildWaMeUrl('919876543210', msg);
+  assert(waUrl.startsWith('https://wa.me/919876543210?text='));
 
   console.log('ALL MODULE & DOMAIN VERIFICATION CHECKS PASSED!');
 }

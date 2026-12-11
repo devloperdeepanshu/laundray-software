@@ -6,6 +6,7 @@ const { getNextSequence } = require('../models/Counter');
 const { requireAuth } = require('../middleware/auth');
 const { syncCustomerStats, normalizeMobile } = require('../utils/customerStats');
 const { emitOrderUpdate } = require('../utils/realtime');
+const { dispatchOrderWhatsAppNotification } = require('../utils/whatsapp');
 const {
   CLOTHING_CATEGORIES,
   SERVICE_TYPES,
@@ -288,9 +289,25 @@ router.put('/:id', requireAuth, async (req, res, next) => {
     await order.save();
     await syncCustomerStats(order.customer);
 
+    const trackingBaseUrl = req.headers.origin || process.env.CLIENT_URL || '';
+    const whatsappNotification = await dispatchOrderWhatsAppNotification(order, {
+      trackingBaseUrl,
+    });
+
+    if (whatsappNotification.autoSent) {
+      order.timeline.unshift({
+        title: `WhatsApp Sent (${order.customerMobile})`,
+        description: `Automated status alert sent for order ${order.orderId} → ${order.status}`,
+        status: order.status,
+        actor: 'WhatsApp Bot',
+        timestamp: new Date(),
+      });
+      await order.save();
+    }
+
     emitOrderUpdate(order.toObject(), 'order:updated');
 
-    res.json({ order });
+    res.json({ order, whatsappNotification });
   } catch (err) {
     next(err);
   }
@@ -355,9 +372,26 @@ router.patch('/:id/items/:itemId/status', requireAuth, async (req, res, next) =>
       metadata: { itemId: item._id, itemName: item.name, previousStatus, status },
     });
 
+    const trackingBaseUrl = req.headers.origin || process.env.CLIENT_URL || '';
+    const whatsappNotification = await dispatchOrderWhatsAppNotification(order, {
+      itemChanged: item,
+      trackingBaseUrl,
+    });
+
+    if (whatsappNotification.autoSent) {
+      order.timeline.unshift({
+        title: `WhatsApp Sent (${order.customerMobile})`,
+        description: `Automated status alert sent for ${item.name} → ${status}`,
+        status,
+        actor: 'WhatsApp Bot',
+        timestamp: new Date(),
+      });
+      await order.save();
+    }
+
     emitOrderUpdate(order.toObject(), 'order:item_updated');
 
-    res.json({ order, updatedItem: item });
+    res.json({ order, updatedItem: item, whatsappNotification });
   } catch (err) {
     next(err);
   }
@@ -412,9 +446,25 @@ router.patch('/:id/items/bulk-status', requireAuth, async (req, res, next) => {
       actorName: req.admin.name,
     });
 
+    const trackingBaseUrl = req.headers.origin || process.env.CLIENT_URL || '';
+    const whatsappNotification = await dispatchOrderWhatsAppNotification(order, {
+      trackingBaseUrl,
+    });
+
+    if (whatsappNotification.autoSent) {
+      order.timeline.unshift({
+        title: `WhatsApp Sent (${order.customerMobile})`,
+        description: `Automated status alert sent for order ${order.orderId} → ${order.status}`,
+        status: order.status,
+        actor: 'WhatsApp Bot',
+        timestamp: new Date(),
+      });
+      await order.save();
+    }
+
     emitOrderUpdate(order.toObject(), 'order:updated');
 
-    res.json({ order });
+    res.json({ order, whatsappNotification });
   } catch (err) {
     next(err);
   }
@@ -482,9 +532,25 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
       actorName: req.admin.name,
     });
 
+    const trackingBaseUrl = req.headers.origin || process.env.CLIENT_URL || '';
+    const whatsappNotification = await dispatchOrderWhatsAppNotification(order, {
+      trackingBaseUrl,
+    });
+
+    if (whatsappNotification.autoSent) {
+      order.timeline.unshift({
+        title: `WhatsApp Sent (${order.customerMobile})`,
+        description: `Automated status alert sent for order ${order.orderId} → ${order.status}`,
+        status: order.status,
+        actor: 'WhatsApp Bot',
+        timestamp: new Date(),
+      });
+      await order.save();
+    }
+
     emitOrderUpdate(order.toObject(), 'order:updated');
 
-    res.json({ order });
+    res.json({ order, whatsappNotification });
   } catch (err) {
     next(err);
   }
@@ -549,6 +615,41 @@ router.post('/:id/payments', requireAuth, async (req, res, next) => {
     emitOrderUpdate(order.toObject(), 'order:payment_updated');
 
     res.json({ order });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/orders/:id/notify-whatsapp (Manual or custom WhatsApp alert)
+router.post('/:id/notify-whatsapp', requireAuth, async (req, res, next) => {
+  try {
+    const order = await findOrderByParam(req.params.id);
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found.' });
+    }
+
+    const { customMessage = '' } = req.body || {};
+    const trackingBaseUrl = req.headers.origin || process.env.CLIENT_URL || '';
+    const whatsappNotification = await dispatchOrderWhatsAppNotification(order, {
+      trackingBaseUrl,
+      force: true,
+      customMessage,
+    });
+
+    order.timeline.unshift({
+      title: whatsappNotification.autoSent
+        ? `WhatsApp Sent (${order.customerMobile})`
+        : `WhatsApp Update Prepared (${order.customerMobile})`,
+      description: whatsappNotification.autoSent
+        ? `Sent status message (${order.status}) to customer`
+        : `Prepared WhatsApp message from admin number`,
+      status: order.status,
+      actor: req.admin.name,
+      timestamp: new Date(),
+    });
+    await order.save();
+
+    res.json({ order, whatsappNotification });
   } catch (err) {
     next(err);
   }
