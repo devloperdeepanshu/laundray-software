@@ -176,6 +176,9 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
       socket.ev.on('creds.update', saveCreds);
 
       socket.ev.on('connection.update', async (update) => {
+        // Ignore stale events from a superseded socket instance
+        if (sock && sock !== socket) return;
+
         const { connection, lastDisconnect, qr } = update;
 
         if (qr) {
@@ -215,7 +218,9 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
           const statusCode = lastDisconnect?.error?.output?.statusCode;
           const loggedOut = statusCode === DisconnectReason.loggedOut;
 
-          sock = null;
+          if (sock === socket) {
+            sock = null;
+          }
           latestQrDataUrl = null;
 
           if (loggedOut) {
