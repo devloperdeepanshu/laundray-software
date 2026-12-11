@@ -14,10 +14,71 @@ function normalizeWhatsAppPhone(phone, defaultCountryCode = '91') {
   return digits;
 }
 
-function buildOrderStatusMessage(order, { settings, itemChanged = null, trackingBaseUrl = '' } = {}) {
-  const shopName = settings?.shopName || 'Xpress Laundry & Drycleaners (Hisar)';
-  const totalItems = (order.items || []).length;
-  const readyItems = (order.items || []).filter(
+function formatShortDate(dateVal) {
+  if (!dateVal) return '—';
+  const d = new Date(dateVal);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function getItemStatusEmoji(status) {
+  switch (status) {
+    case 'Delivered':
+      return '💚';
+    case 'Ready':
+      return '✅';
+    case 'Quality Check':
+      return '🔍';
+    case 'Ironing':
+      return '♨️';
+    case 'Drying':
+      return '💨';
+    case 'Washing':
+      return '🧼';
+    default:
+      return '📦';
+  }
+}
+
+function getHeadlineBanner({ eventType, orderStatus, itemChanged }) {
+  if (eventType === 'order_created') {
+    return '🧾 *ORDER CONFIRMED & RECEIVED!*';
+  }
+  if (itemChanged) {
+    const map = {
+      Received: '📦 *GARMENT RECEIVED*',
+      Washing: '🧼 *WASHING STARTED*',
+      Drying: '💨 *DRYING IN PROGRESS*',
+      Ironing: '♨️ *STEAM IRONING IN PROGRESS*',
+      'Quality Check': '🔍 *QUALITY CHECK UNDERWAY*',
+      Ready: '✅ *GARMENT READY!*',
+      Delivered: '💚 *GARMENT DELIVERED!*',
+    };
+    return map[itemChanged.status] || '🔄 *GARMENT STATUS UPDATE*';
+  }
+  const orderMap = {
+    Received: '📦 *ORDER RECEIVED*',
+    'In Progress': '🧼 *LAUNDRY IN PROGRESS*',
+    'Partially Ready': '⏳ *PARTIAL ORDER READY!*',
+    'Ready for Pickup': '🎉 *READY FOR PICKUP / DELIVERY!*',
+    Delivered: '💚 *ORDER DELIVERED — THANK YOU!*',
+    Cancelled: '❌ *ORDER CANCELLED*',
+  };
+  return orderMap[orderStatus] || '📦 *ORDER STATUS UPDATE*';
+}
+
+function buildOrderStatusMessage(
+  order,
+  { settings, itemChanged = null, eventType = 'status_update', trackingBaseUrl = '' } = {}
+) {
+  const shopName = (settings?.shopName || 'Xpress Laundry & Drycleaners').toUpperCase();
+  const items = order.items || [];
+  const totalItems = items.length;
+  const readyItems = items.filter(
     (i) => i.status === 'Ready' || i.status === 'Delivered'
   ).length;
 
@@ -28,34 +89,93 @@ function buildOrderStatusMessage(order, { settings, itemChanged = null, tracking
   ).replace(/\/+$/, '');
   const trackUrl = `${baseUrl}/track/${order.orderId}`;
 
+  const banner = getHeadlineBanner({
+    eventType,
+    orderStatus: order.status,
+    itemChanged,
+  });
+
   const lines = [
-    `*${shopName}*`,
-    `Hello ${order.customerName},`,
+    `✨ *${shopName}* ✨`,
+    `_Hisar • Drycleaning | Wet Cleaning | Steam Iron_`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    banner,
+    ``,
+    `Hello *${order.customerName || 'Valued Customer'}* 👋`,
   ];
 
-  if (itemChanged) {
+  if (eventType === 'order_created') {
     lines.push(
-      `Your garment *${itemChanged.quantity}x ${itemChanged.name}* (${itemChanged.serviceType}) in Order *${order.orderId}* is now *${itemChanged.status}*.`
+      `Thank you for trusting us with your garments! Your order has been logged and care processing has begun.`
     );
-    lines.push(`Overall Order Status: *${order.status}* (${readyItems}/${totalItems} items ready).`);
+  } else if (itemChanged) {
+    lines.push(
+      `Update on your garment: *${itemChanged.quantity}x ${itemChanged.name}* (${itemChanged.serviceType}) is now *${itemChanged.status}*.`
+    );
+  } else if (order.status === 'Ready for Pickup') {
+    lines.push(
+      `Great news! All *${totalItems} garment(s)* in your order are fresh, hygienically cleaned, steam-finished, and ready for pickup or delivery.`
+    );
+  } else if (order.status === 'Delivered') {
+    lines.push(
+      `Your order *${order.orderId}* has been delivered. We hope your clothes feel fresh and crisp!`
+    );
   } else {
-    lines.push(`Your laundry order *${order.orderId}* status is now: *${order.status}*.`);
-    lines.push(`Garments Ready: *${readyItems} of ${totalItems}*`);
+    lines.push(
+      `Your laundry order *${order.orderId}* has been updated to *${order.status}*.`
+    );
   }
 
-  if (order.status === 'Ready for Pickup') {
-    lines.push('Your clothes are fresh, pressed, and ready for pickup/delivery!');
+  lines.push(
+    ``,
+    `🆔 *Order ID:* ${order.orderId}`,
+    `📌 *Order Status:* ${order.status}`,
+    `👕 *Garments Ready:* ${readyItems} of ${totalItems}`,
+    `📅 *Expected Delivery:* ${formatShortDate(order.expectedDeliveryDate)}`
+  );
+
+  // Itemized summary (up to 8 items to keep WhatsApp message clean)
+  if (items.length > 0) {
+    lines.push(``, `📋 *Garment Breakdown:*`);
+    const previewItems = items.slice(0, 8);
+    for (const item of previewItems) {
+      const icon = getItemStatusEmoji(item.status);
+      lines.push(
+        `${icon} ${item.quantity}x ${item.name} (${item.serviceType}) — *${item.status}*`
+      );
+    }
+    if (items.length > 8) {
+      lines.push(`   _+ ${items.length - 8} more item(s)_`);
+    }
   }
 
+  // Billing box
+  lines.push(``);
   if (Number(order.remainingPayment) > 0) {
-    lines.push(`Total Bill: ₹${order.totalBill} | Balance Due: *₹${order.remainingPayment}*`);
+    lines.push(
+      `💳 *Total Bill:* ₹${order.totalBill}  |  *Paid:* ₹${order.advancePayment || 0}`,
+      `💰 *Balance Due:* *₹${order.remainingPayment}*`
+    );
   } else {
-    lines.push(`Total Bill: ₹${order.totalBill} (Paid in full)`);
+    lines.push(`💳 *Total Bill:* ₹${order.totalBill}  |  ✅ *Payment: PAID*`);
   }
 
-  lines.push(`Track live status: ${trackUrl}`);
+  lines.push(
+    ``,
+    `🔗 *Track Live Order Progress:*`,
+    trackUrl,
+    ``,
+    `🚚 _Free Pickup & Delivery within 5 KM • 24H Express Available_`
+  );
+
   if (settings?.adminWhatsappNumber) {
-    lines.push(`Contact Shop: ${settings.adminWhatsappNumber}`);
+    lines.push(`📞 *Shop Support:* ${settings.adminWhatsappNumber}`);
+  }
+
+  if (order.status === 'Delivered') {
+    lines.push(`⭐ _Loved our service? Rate us 5★ on Google!_`);
+  } else {
+    lines.push(`🙏 _Thank you for choosing Xpress Laundry, Hisar!_`);
   }
 
   return lines.join('\n');
@@ -164,7 +284,14 @@ async function sendViaWebhook({ settings, customerPhone, adminPhone, message, or
 
 async function dispatchOrderWhatsAppNotification(
   order,
-  { itemChanged = null, orderStatusChanged = false, trackingBaseUrl = '', force = false, customMessage = '' } = {}
+  {
+    itemChanged = null,
+    orderStatusChanged = false,
+    eventType = 'status_update',
+    trackingBaseUrl = '',
+    force = false,
+    customMessage = '',
+  } = {}
 ) {
   const settings = await ShopSettings.getSettings({ includeSecrets: true });
   const countryCode = settings.defaultCountryCode || '91';
@@ -188,15 +315,25 @@ async function dispatchOrderWhatsAppNotification(
 
   const shouldNotify =
     force ||
-    (!itemChanged && settings.notifyOnOrderStatusChange) ||
-    (itemChanged && (settings.notifyOnItemStatusChange || (orderStatusChanged && settings.notifyOnOrderStatusChange)));
+    (eventType === 'order_created' && settings.notifyOnOrderCreated !== false) ||
+    (eventType !== 'order_created' && !itemChanged && settings.notifyOnOrderStatusChange) ||
+    (itemChanged &&
+      (settings.notifyOnItemStatusChange ||
+        (orderStatusChanged && settings.notifyOnOrderStatusChange)));
+
+  const settingsSnapshot = { ...settings.toObject(), adminWhatsappNumber: effectiveAdminNumber };
+  const message =
+    customMessage && customMessage.trim()
+      ? customMessage.trim()
+      : buildOrderStatusMessage(order, {
+          settings: settingsSnapshot,
+          itemChanged,
+          eventType,
+          trackingBaseUrl,
+        });
+  const waUrl = buildWaMeUrl(customerPhone, message);
 
   if (!shouldNotify) {
-    const message = buildOrderStatusMessage(order, {
-      settings: { ...settings.toObject(), adminWhatsappNumber: effectiveAdminNumber },
-      itemChanged,
-      trackingBaseUrl,
-    });
     return {
       enabled: true,
       promptRecommended: false,
@@ -205,19 +342,9 @@ async function dispatchOrderWhatsAppNotification(
       customerPhone,
       adminWhatsappNumber: effectiveAdminNumber,
       message,
-      waUrl: buildWaMeUrl(customerPhone, message),
+      waUrl,
     };
   }
-
-  const message =
-    customMessage && customMessage.trim()
-      ? customMessage.trim()
-      : buildOrderStatusMessage(order, {
-          settings: { ...settings.toObject(), adminWhatsappNumber: effectiveAdminNumber },
-          itemChanged,
-          trackingBaseUrl,
-        });
-  const waUrl = buildWaMeUrl(customerPhone, message);
 
   const result = {
     enabled: true,
@@ -240,7 +367,8 @@ async function dispatchOrderWhatsAppNotification(
   if (settings.whatsappProvider === 'whatsapp_web') {
     if (!waStatus.connected) {
       result.needsQrLink = true;
-      result.error = 'Admin WhatsApp QR is not linked yet. Link in Settings for auto-send, or use 1-Tap below.';
+      result.error =
+        'Admin WhatsApp QR is not linked yet. Link in Settings for auto-send, or use 1-Tap below.';
       return result;
     }
     try {

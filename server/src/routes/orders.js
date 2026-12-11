@@ -219,9 +219,26 @@ router.post('/', requireAuth, async (req, res, next) => {
       metadata: { totalBill: order.totalBill, itemsCount: order.items.length },
     });
 
+    const trackingBaseUrl = req.headers.origin || process.env.CLIENT_URL || '';
+    const whatsappNotification = await dispatchOrderWhatsAppNotification(order, {
+      eventType: 'order_created',
+      trackingBaseUrl,
+    });
+
+    if (whatsappNotification.autoSent) {
+      order.timeline.unshift({
+        title: `WhatsApp Confirmation Sent (${order.customerMobile})`,
+        description: `Order confirmation sent automatically from Admin WhatsApp`,
+        status: order.status,
+        actor: 'WhatsApp Bot',
+        timestamp: new Date(),
+      });
+      await order.save();
+    }
+
     emitOrderUpdate(order.toObject(), 'order:created');
 
-    res.status(201).json({ order });
+    res.status(201).json({ order, whatsappNotification });
   } catch (err) {
     next(err);
   }

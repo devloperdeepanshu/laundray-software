@@ -136,6 +136,15 @@ async function runVerification() {
   const msg = buildOrderStatusMessage(order, { settings: shopSettings });
   assert(msg.includes('FP-10001'));
   assert(msg.includes('Aarav Mehta'));
+  assert(msg.includes('Garment Breakdown:'));
+  assert(msg.includes('Track Live Order Progress:'));
+
+  const createdMsg = buildOrderStatusMessage(order, {
+    settings: shopSettings,
+    eventType: 'order_created',
+  });
+  assert(createdMsg.includes('ORDER CONFIRMED & RECEIVED!'));
+
   const waUrl = buildWaMeUrl('919876543210', msg);
   assert(waUrl.startsWith('https://wa.me/919876543210?text='));
 

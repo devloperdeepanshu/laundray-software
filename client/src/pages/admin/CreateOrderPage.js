@@ -190,7 +190,11 @@ export default function CreateOrderPage() {
       };
 
       const res = await ordersApi.create(payload);
-      showToast(`Order ${res.order.orderId} created!`);
+      if (res.whatsappNotification?.autoSent) {
+        showToast(`Order ${res.order.orderId} created & WhatsApp confirmation sent!`);
+      } else {
+        showToast(`Order ${res.order.orderId} created!`);
+      }
       navigate(`/admin/orders/${res.order.orderId}`);
     } catch (err) {
       showToast(err.message || 'Failed to create order.', 'error');

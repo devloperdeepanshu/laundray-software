@@ -47,8 +47,9 @@ export default function SettingsPage() {
     adminWhatsappNumber: '',
     defaultCountryCode: '91',
     whatsappEnabled: true,
+    notifyOnOrderCreated: true,
     notifyOnOrderStatusChange: true,
-    notifyOnItemStatusChange: false,
+    notifyOnItemStatusChange: true,
     whatsappProvider: 'whatsapp_web',
     metaPhoneNumberId: '',
     metaAccessToken: '',
@@ -400,13 +401,24 @@ export default function SettingsPage() {
           <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
             <input
               type="checkbox"
+              checked={waSettings.notifyOnOrderCreated !== false}
+              onChange={(e) =>
+                setWaSettings((s) => ({ ...s, notifyOnOrderCreated: e.target.checked }))
+              }
+              className="w-4 h-4 rounded accent-blue-600"
+            />
+            <span>Notify on New Order Created (Order Confirmation)</span>
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
               checked={waSettings.notifyOnOrderStatusChange}
               onChange={(e) =>
                 setWaSettings((s) => ({ ...s, notifyOnOrderStatusChange: e.target.checked }))
               }
               className="w-4 h-4 rounded accent-blue-600"
             />
-            <span>Notify on Order Status Change (e.g. Ready for Pickup, Delivered)</span>
+            <span>Notify on Order Status Change (Ready for Pickup, Delivered, etc.)</span>
           </label>
           <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
             <input

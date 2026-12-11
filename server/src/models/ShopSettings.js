@@ -26,9 +26,13 @@ const ShopSettingsSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    notifyOnOrderCreated: {
+      type: Boolean,
+      default: true,
+    },
     notifyOnItemStatusChange: {
       type: Boolean,
-      default: false,
+      default: true,
     },
     notifyOnOrderStatusChange: {
       type: Boolean,

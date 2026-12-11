@@ -15,6 +15,7 @@ function sanitizeSettingsResponse(doc) {
     adminWhatsappNumber: doc.adminWhatsappNumber || '',
     defaultCountryCode: doc.defaultCountryCode || '91',
     whatsappEnabled: Boolean(doc.whatsappEnabled),
+    notifyOnOrderCreated: doc.notifyOnOrderCreated !== false,
     notifyOnItemStatusChange: Boolean(doc.notifyOnItemStatusChange),
     notifyOnOrderStatusChange: Boolean(doc.notifyOnOrderStatusChange),
     whatsappProvider: doc.whatsappProvider || 'whatsapp_web',
@@ -46,6 +47,7 @@ router.put('/', requireAuth, async (req, res, next) => {
       adminWhatsappNumber,
       defaultCountryCode,
       whatsappEnabled,
+      notifyOnOrderCreated,
       notifyOnItemStatusChange,
       notifyOnOrderStatusChange,
       whatsappProvider,
@@ -64,6 +66,9 @@ router.put('/', requireAuth, async (req, res, next) => {
       settings.defaultCountryCode = String(defaultCountryCode).replace(/\D/g, '') || '91';
     }
     if (whatsappEnabled !== undefined) settings.whatsappEnabled = Boolean(whatsappEnabled);
+    if (notifyOnOrderCreated !== undefined) {
+      settings.notifyOnOrderCreated = Boolean(notifyOnOrderCreated);
+    }
     if (notifyOnItemStatusChange !== undefined) {
       settings.notifyOnItemStatusChange = Boolean(notifyOnItemStatusChange);
     }
