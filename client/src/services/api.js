@@ -115,6 +115,10 @@ export const ordersApi = {
 export const settingsApi = {
   get: () => api.get('/settings').then((r) => r.data),
   update: (payload) => api.put('/settings', payload).then((r) => r.data),
+  getWhatsAppStatus: () => api.get('/settings/whatsapp/status').then((r) => r.data),
+  connectWhatsApp: (forceNew = false) =>
+    api.post('/settings/whatsapp/connect', { forceNew }).then((r) => r.data),
+  disconnectWhatsApp: () => api.post('/settings/whatsapp/disconnect').then((r) => r.data),
 };
 
 export const portalApi = {

@@ -36,8 +36,8 @@ const ShopSettingsSchema = new mongoose.Schema(
     },
     whatsappProvider: {
       type: String,
-      enum: ['direct', 'meta_cloud', 'webhook'],
-      default: 'direct',
+      enum: ['whatsapp_web', 'direct', 'meta_cloud', 'webhook'],
+      default: 'whatsapp_web',
     },
     metaPhoneNumberId: {
       type: String,
@@ -80,7 +80,7 @@ ShopSettingsSchema.statics.getSettings = async function getSettings({ includeSec
     doc = await this.create({
       key: 'default',
       adminWhatsappNumber: process.env.ADMIN_WHATSAPP_NUMBER || '',
-      whatsappProvider: process.env.WHATSAPP_PROVIDER || 'direct',
+      whatsappProvider: process.env.WHATSAPP_PROVIDER || 'whatsapp_web',
       metaPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
       metaAccessToken: process.env.WHATSAPP_ACCESS_TOKEN || '',
       webhookUrl: process.env.WHATSAPP_WEBHOOK_URL || '',

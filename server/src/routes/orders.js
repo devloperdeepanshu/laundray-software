@@ -334,6 +334,7 @@ router.patch('/:id/items/:itemId/status', requireAuth, async (req, res, next) =>
       return res.status(404).json({ message: 'Clothing item not found in this order.' });
     }
 
+    const previousOrderStatus = order.status;
     const previousStatus = item.status;
     item.status = status;
     item.updatedAt = new Date();
@@ -375,6 +376,7 @@ router.patch('/:id/items/:itemId/status', requireAuth, async (req, res, next) =>
     const trackingBaseUrl = req.headers.origin || process.env.CLIENT_URL || '';
     const whatsappNotification = await dispatchOrderWhatsAppNotification(order, {
       itemChanged: item,
+      orderStatusChanged: previousOrderStatus !== order.status,
       trackingBaseUrl,
     });
 

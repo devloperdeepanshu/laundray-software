@@ -1,6 +1,11 @@
 const express = require('express');
 const ShopSettings = require('../models/ShopSettings');
 const { requireAuth } = require('../middleware/auth');
+const {
+  getWhatsAppClientStatus,
+  startWhatsAppClient,
+  disconnectWhatsAppClient,
+} = require('../utils/whatsappClient');
 
 const router = express.Router();
 
@@ -12,7 +17,7 @@ function sanitizeSettingsResponse(doc) {
     whatsappEnabled: Boolean(doc.whatsappEnabled),
     notifyOnItemStatusChange: Boolean(doc.notifyOnItemStatusChange),
     notifyOnOrderStatusChange: Boolean(doc.notifyOnOrderStatusChange),
-    whatsappProvider: doc.whatsappProvider || 'direct',
+    whatsappProvider: doc.whatsappProvider || 'whatsapp_web',
     metaPhoneNumberId: doc.metaPhoneNumberId || '',
     metaTemplateName: doc.metaTemplateName || '',
     webhookUrl: doc.webhookUrl || '',
@@ -65,7 +70,7 @@ router.put('/', requireAuth, async (req, res, next) => {
     if (notifyOnOrderStatusChange !== undefined) {
       settings.notifyOnOrderStatusChange = Boolean(notifyOnOrderStatusChange);
     }
-    if (['direct', 'meta_cloud', 'webhook'].includes(whatsappProvider)) {
+    if (['whatsapp_web', 'direct', 'meta_cloud', 'webhook'].includes(whatsappProvider)) {
       settings.whatsappProvider = whatsappProvider;
     }
     if (metaPhoneNumberId !== undefined) {
@@ -89,6 +94,40 @@ router.put('/', requireAuth, async (req, res, next) => {
       message: 'WhatsApp & shop settings saved.',
       settings: sanitizeSettingsResponse(settings),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/settings/whatsapp/status
+router.get('/whatsapp/status', requireAuth, (req, res) => {
+  res.json({ whatsapp: getWhatsAppClientStatus() });
+});
+
+// POST /api/settings/whatsapp/connect
+router.post('/whatsapp/connect', requireAuth, async (req, res, next) => {
+  try {
+    const forceNew = Boolean(req.body?.forceNew);
+    await startWhatsAppClient({ forceNew });
+    // Wait briefly (up to 3s) for QR code or immediate session restore
+    for (let i = 0; i < 12; i++) {
+      const st = getWhatsAppClientStatus();
+      if (st.state === 'qr' || st.state === 'connected') {
+        return res.json({ whatsapp: st });
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    res.json({ whatsapp: getWhatsAppClientStatus() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/settings/whatsapp/disconnect
+router.post('/whatsapp/disconnect', requireAuth, async (req, res, next) => {
+  try {
+    const status = await disconnectWhatsAppClient({ clearSession: true });
+    res.json({ message: 'Admin WhatsApp unlinked.', whatsapp: status });
   } catch (err) {
     next(err);
   }

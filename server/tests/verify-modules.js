@@ -124,11 +124,13 @@ async function runVerification() {
 
   const shopSettings = new ShopSettings({
     adminWhatsappNumber: '9876543210',
-    whatsappProvider: 'direct',
+    whatsappProvider: 'whatsapp_web',
   });
   await shopSettings.validate();
 
-  console.log('6. Verifying WhatsApp phone normalization & message builder...');
+  console.log('6. Verifying WhatsApp phone normalization, Baileys loader & message builder...');
+  const { getWhatsAppClientStatus } = require('../src/utils/whatsappClient');
+  assert.strictEqual(getWhatsAppClientStatus().state, 'disconnected');
   assert.strictEqual(normalizeWhatsAppPhone('98765 43210', '91'), '919876543210');
   assert.strictEqual(normalizeWhatsAppPhone('+91-9876543210', '91'), '919876543210');
   const msg = buildOrderStatusMessage(order, { settings: shopSettings });

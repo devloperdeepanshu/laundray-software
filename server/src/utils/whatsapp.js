@@ -1,4 +1,5 @@
 const ShopSettings = require('../models/ShopSettings');
+const { sendWhatsAppWebMessage, getWhatsAppClientStatus } = require('./whatsappClient');
 
 function normalizeWhatsAppPhone(phone, defaultCountryCode = '91') {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -163,12 +164,15 @@ async function sendViaWebhook({ settings, customerPhone, adminPhone, message, or
 
 async function dispatchOrderWhatsAppNotification(
   order,
-  { itemChanged = null, trackingBaseUrl = '', force = false, customMessage = '' } = {}
+  { itemChanged = null, orderStatusChanged = false, trackingBaseUrl = '', force = false, customMessage = '' } = {}
 ) {
   const settings = await ShopSettings.getSettings({ includeSecrets: true });
   const countryCode = settings.defaultCountryCode || '91';
   const customerPhone = normalizeWhatsAppPhone(order.customerMobile, countryCode);
-  const adminPhone = normalizeWhatsAppPhone(settings.adminWhatsappNumber, countryCode);
+  const waStatus = getWhatsAppClientStatus();
+  const effectiveAdminNumber =
+    settings.adminWhatsappNumber || (waStatus.linkedPhone ? `+${waStatus.linkedPhone}` : '');
+  const adminPhone = normalizeWhatsAppPhone(effectiveAdminNumber, countryCode);
 
   if (!settings.whatsappEnabled && !force) {
     return {
@@ -176,46 +180,43 @@ async function dispatchOrderWhatsAppNotification(
       autoSent: false,
       provider: settings.whatsappProvider,
       customerPhone,
-      adminWhatsappNumber: settings.adminWhatsappNumber || '',
+      adminWhatsappNumber: effectiveAdminNumber,
       message: '',
       waUrl: '',
     };
   }
 
-  if (!force) {
-    if (itemChanged && !settings.notifyOnItemStatusChange) {
-      // Still compute waUrl so staff can send manually if desired, but mark promptRecommended: false
-      const message = buildOrderStatusMessage(order, { settings, itemChanged, trackingBaseUrl });
-      return {
-        enabled: true,
-        promptRecommended: false,
-        autoSent: false,
-        provider: settings.whatsappProvider,
-        customerPhone,
-        adminWhatsappNumber: settings.adminWhatsappNumber || '',
-        message,
-        waUrl: buildWaMeUrl(customerPhone, message),
-      };
-    }
-    if (!itemChanged && !settings.notifyOnOrderStatusChange) {
-      const message = buildOrderStatusMessage(order, { settings, itemChanged, trackingBaseUrl });
-      return {
-        enabled: true,
-        promptRecommended: false,
-        autoSent: false,
-        provider: settings.whatsappProvider,
-        customerPhone,
-        adminWhatsappNumber: settings.adminWhatsappNumber || '',
-        message,
-        waUrl: buildWaMeUrl(customerPhone, message),
-      };
-    }
+  const shouldNotify =
+    force ||
+    (!itemChanged && settings.notifyOnOrderStatusChange) ||
+    (itemChanged && (settings.notifyOnItemStatusChange || (orderStatusChanged && settings.notifyOnOrderStatusChange)));
+
+  if (!shouldNotify) {
+    const message = buildOrderStatusMessage(order, {
+      settings: { ...settings.toObject(), adminWhatsappNumber: effectiveAdminNumber },
+      itemChanged,
+      trackingBaseUrl,
+    });
+    return {
+      enabled: true,
+      promptRecommended: false,
+      autoSent: false,
+      provider: settings.whatsappProvider,
+      customerPhone,
+      adminWhatsappNumber: effectiveAdminNumber,
+      message,
+      waUrl: buildWaMeUrl(customerPhone, message),
+    };
   }
 
   const message =
     customMessage && customMessage.trim()
       ? customMessage.trim()
-      : buildOrderStatusMessage(order, { settings, itemChanged, trackingBaseUrl });
+      : buildOrderStatusMessage(order, {
+          settings: { ...settings.toObject(), adminWhatsappNumber: effectiveAdminNumber },
+          itemChanged,
+          trackingBaseUrl,
+        });
   const waUrl = buildWaMeUrl(customerPhone, message);
 
   const result = {
@@ -223,8 +224,9 @@ async function dispatchOrderWhatsAppNotification(
     promptRecommended: true,
     provider: settings.whatsappProvider,
     autoSent: false,
+    needsQrLink: false,
     customerPhone,
-    adminWhatsappNumber: settings.adminWhatsappNumber || '',
+    adminWhatsappNumber: effectiveAdminNumber,
     message,
     waUrl,
     error: null,
@@ -235,7 +237,21 @@ async function dispatchOrderWhatsAppNotification(
     return result;
   }
 
-  if (settings.whatsappProvider === 'meta_cloud') {
+  if (settings.whatsappProvider === 'whatsapp_web') {
+    if (!waStatus.connected) {
+      result.needsQrLink = true;
+      result.error = 'Admin WhatsApp QR is not linked yet. Link in Settings for auto-send, or use 1-Tap below.';
+      return result;
+    }
+    try {
+      const sent = await sendWhatsAppWebMessage(customerPhone, message);
+      result.autoSent = true;
+      result.providerMessageId = sent.messageId;
+      result.fromPhone = sent.fromPhone;
+    } catch (err) {
+      result.error = err.message;
+    }
+  } else if (settings.whatsappProvider === 'meta_cloud') {
     try {
       const metaRes = await sendViaMetaCloudApi({ settings, customerPhone, message, order });
       result.autoSent = true;

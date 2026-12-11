@@ -9,8 +9,13 @@ import {
   CheckCircle2,
   MessageCircle,
   Send,
+  QrCode,
+  Wifi,
+  WifiOff,
+  RefreshCw,
 } from 'lucide-react';
 import { authApi, settingsApi } from '../../services/api';
+import { getSocket } from '../../services/socket';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { SHOP_CONFIG } from '../../config/shopConfig';
@@ -44,7 +49,7 @@ export default function SettingsPage() {
     whatsappEnabled: true,
     notifyOnOrderStatusChange: true,
     notifyOnItemStatusChange: false,
-    whatsappProvider: 'direct',
+    whatsappProvider: 'whatsapp_web',
     metaPhoneNumberId: '',
     metaAccessToken: '',
     metaTemplateName: '',
@@ -54,6 +59,15 @@ export default function SettingsPage() {
     hasWebhookSecret: false,
   });
   const [savingWa, setSavingWa] = useState(false);
+  const [waLive, setWaLive] = useState({
+    state: 'disconnected',
+    connected: false,
+    qrDataUrl: null,
+    linkedPhone: '',
+    linkedName: '',
+    lastError: '',
+  });
+  const [connectingQr, setConnectingQr] = useState(false);
 
   useEffect(() => {
     authApi
@@ -74,7 +88,75 @@ export default function SettingsPage() {
         }
       })
       .catch(() => {});
+
+    settingsApi
+      .getWhatsAppStatus()
+      .then((res) => {
+        if (res.whatsapp) setWaLive(res.whatsapp);
+      })
+      .catch(() => {});
+
+    const socket = getSocket();
+    socket.emit('join:admin');
+    const onWaStatus = (status) => {
+      if (status) {
+        setWaLive(status);
+        if (status.connected && status.linkedPhone) {
+          setWaSettings((prev) =>
+            prev.adminWhatsappNumber
+              ? prev
+              : { ...prev, adminWhatsappNumber: status.linkedPhone }
+          );
+        }
+      }
+    };
+    socket.on('whatsapp:status', onWaStatus);
+    return () => {
+      socket.off('whatsapp:status', onWaStatus);
+    };
   }, []);
+
+  // Poll status while waiting for QR scan or connecting
+  useEffect(() => {
+    if (waLive.state !== 'qr' && waLive.state !== 'connecting') return undefined;
+    const timer = setInterval(() => {
+      settingsApi
+        .getWhatsAppStatus()
+        .then((res) => {
+          if (res.whatsapp) setWaLive(res.whatsapp);
+        })
+        .catch(() => {});
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [waLive.state]);
+
+  const handleConnectQr = async (forceNew = false) => {
+    setConnectingQr(true);
+    try {
+      // Ensure provider is saved as whatsapp_web
+      if (waSettings.whatsappProvider !== 'whatsapp_web') {
+        const updated = { ...waSettings, whatsappProvider: 'whatsapp_web' };
+        setWaSettings(updated);
+        await settingsApi.update(updated);
+      }
+      const res = await settingsApi.connectWhatsApp(forceNew);
+      if (res.whatsapp) setWaLive(res.whatsapp);
+    } catch (err) {
+      showToast(err.message || 'Unable to generate WhatsApp QR.', 'error');
+    } finally {
+      setConnectingQr(false);
+    }
+  };
+
+  const handleDisconnectQr = async () => {
+    try {
+      const res = await settingsApi.disconnectWhatsApp();
+      if (res.whatsapp) setWaLive(res.whatsapp);
+      showToast('Admin WhatsApp device unlinked.');
+    } catch (err) {
+      showToast(err.message || 'Failed to unlink WhatsApp.', 'error');
+    }
+  };
 
   const handleProfileSave = async (e) => {
     e.preventDefault();
@@ -222,12 +304,96 @@ export default function SettingsPage() {
               }
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold"
             >
+              <option value="whatsapp_web">Admin WhatsApp QR Link (Auto-Send Free)</option>
               <option value="direct">Admin WhatsApp App / Web (1-Tap Send)</option>
               <option value="meta_cloud">Meta WhatsApp Cloud API (Auto-Send)</option>
               <option value="webhook">Custom Webhook / Gateway (Auto-Send)</option>
             </select>
           </div>
         </div>
+
+        {/* QR Code Link Panel for whatsapp_web */}
+        {waSettings.whatsappProvider === 'whatsapp_web' && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/80 flex flex-col md:flex-row items-center justify-between gap-5">
+            <div className="space-y-2 flex-1">
+              <div className="flex items-center gap-2">
+                {waLive.connected ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold">
+                    <Wifi className="w-3.5 h-3.5" />
+                    Connected: +{waLive.linkedPhone} ({waLive.linkedName})
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 text-xs font-bold">
+                    <WifiOff className="w-3.5 h-3.5" />
+                    {waLive.state === 'qr'
+                      ? 'Scan QR Code with Admin WhatsApp'
+                      : waLive.state === 'connecting'
+                      ? 'Connecting to WhatsApp...'
+                      : 'Not Linked Yet'}
+                  </span>
+                )}
+              </div>
+
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {waLive.connected
+                  ? 'Automatic WhatsApp notifications are active! Customers will receive messages directly from this linked WhatsApp number whenever an order status updates.'
+                  : 'Link your WhatsApp number once (WhatsApp on phone → Settings / 3-dots → Linked Devices → Link a Device) to send automatic background WhatsApp updates to customers.'}
+              </p>
+
+              {waLive.lastError && !waLive.connected && (
+                <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  {waLive.lastError}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                {!waLive.connected ? (
+                  <button
+                    type="button"
+                    disabled={connectingQr}
+                    onClick={() => handleConnectQr(waLive.state === 'qr')}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm disabled:opacity-60"
+                  >
+                    {waLive.state === 'qr' ? (
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    ) : (
+                      <QrCode className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {connectingQr
+                        ? 'Starting WhatsApp...'
+                        : waLive.state === 'qr'
+                        ? 'Refresh QR Code'
+                        : 'Generate QR & Link Admin WhatsApp'}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleDisconnectQr}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+                  >
+                    <WifiOff className="w-3.5 h-3.5" />
+                    Unlink Admin WhatsApp
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {waLive.state === 'qr' && waLive.qrDataUrl && !waLive.connected && (
+              <div className="bg-white p-3 rounded-2xl shadow-card border border-slate-200 shrink-0 text-center">
+                <img
+                  src={waLive.qrDataUrl}
+                  alt="Scan with WhatsApp Linked Devices"
+                  className="w-48 h-48 object-contain"
+                />
+                <span className="text-[11px] font-bold text-slate-600 block mt-1.5">
+                  Scan via WhatsApp → Linked Devices
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Trigger Toggles */}
         <div className="flex flex-wrap items-center gap-5 pt-1">

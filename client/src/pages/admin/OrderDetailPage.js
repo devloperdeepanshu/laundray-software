@@ -103,11 +103,11 @@ export default function OrderDetailPage() {
     (wa) => {
       if (!wa || !wa.enabled) return;
       if (wa.autoSent) {
-        showToast(`WhatsApp status message sent automatically to ${order?.customerMobile}.`);
+        showToast(`WhatsApp message sent automatically to ${order?.customerMobile}!`);
         return;
       }
       if (wa.error) {
-        showToast(`WhatsApp API error: ${wa.error}. You can still send via WhatsApp app.`, 'error');
+        showToast(wa.error, 'info');
       }
       if (wa.promptRecommended && wa.message) {
         setWaModal({
@@ -115,6 +115,7 @@ export default function OrderDetailPage() {
           customerPhone: wa.customerPhone || '',
           adminWhatsappNumber: wa.adminWhatsappNumber || '',
           message: wa.message,
+          needsQrLink: Boolean(wa.needsQrLink),
         });
       }
     },
@@ -737,6 +738,19 @@ export default function OrderDetailPage() {
         }`}
       >
         <div className="space-y-4">
+          {waModal.needsQrLink && (
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+              <span>
+                Link your Admin WhatsApp QR once in Settings for automatic zero-click sending.
+              </span>
+              <Link
+                to="/admin/settings"
+                className="font-bold underline shrink-0 text-amber-800 dark:text-amber-100"
+              >
+                Link QR
+              </Link>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
               Message Preview (Editable)

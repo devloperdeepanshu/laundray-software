@@ -5,6 +5,7 @@ const { createApp } = require('./app');
 const { connectDatabase } = require('./config/db');
 const { setIO } = require('./utils/realtime');
 const { seedIfEmpty } = require('./seed/seedData');
+const { autoRestoreWhatsAppIfLinked } = require('./utils/whatsappClient');
 
 const PORT = process.env.PORT || 5000;
 
@@ -50,6 +51,7 @@ async function startServer() {
 
   server.listen(PORT, () => {
     console.log(`[Server] FreshPress API running on http://localhost:${PORT}`);
+    autoRestoreWhatsAppIfLinked();
   });
 }
 
