@@ -13,6 +13,7 @@ import CustomerDetailPage from './pages/admin/CustomerDetailPage';
 import OrdersPage from './pages/admin/OrdersPage';
 import CreateOrderPage from './pages/admin/CreateOrderPage';
 import OrderDetailPage from './pages/admin/OrderDetailPage';
+import SettingsPage from './pages/admin/SettingsPage';
 import CustomerPortalPage from './pages/portal/CustomerPortalPage';
 
 function ProtectedAdminRoute({ children }) {
@@ -23,7 +24,7 @@ function ProtectedAdminRoute({ children }) {
       <div className="min-h-app flex items-center justify-center bg-[#F5F8FC] dark:bg-[#0B1120]">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
-          <p className="text-xs font-semibold text-slate-500">Loading FreshPress...</p>
+          <p className="text-xs font-semibold text-slate-500">Loading Xpress Laundry...</p>
         </div>
       </div>
     );
@@ -64,6 +65,7 @@ function AppRoutes() {
         <Route path="orders/:id" element={<OrderDetailPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
+        <Route path="settings" element={<SettingsPage />} />
       </Route>
 
       {/* Fallback */}

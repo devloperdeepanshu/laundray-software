@@ -4,9 +4,10 @@ const Customer = require('../models/Customer');
 const { normalizeMobile } = require('../utils/customerStats');
 const {
   CLOTHING_CATEGORIES,
-  SERVICE_TYPES,
+  ACTIVE_SERVICE_TYPES,
   ITEM_STATUSES,
   ORDER_STATUSES,
+  SHOP_INFO,
   getSuggestedPrice,
 } = require('../config/constants');
 
@@ -50,15 +51,16 @@ function formatPublicOrder(order) {
 router.get('/catalog', (req, res) => {
   const rateCard = CLOTHING_CATEGORIES.filter((c) => c !== 'Other').map((category) => {
     const prices = {};
-    for (const service of SERVICE_TYPES) {
+    for (const service of ACTIVE_SERVICE_TYPES) {
       prices[service] = getSuggestedPrice(category, service);
     }
     return { category, prices };
   });
 
   res.json({
+    shop: SHOP_INFO,
     categories: CLOTHING_CATEGORIES,
-    services: SERVICE_TYPES,
+    services: ACTIVE_SERVICE_TYPES,
     itemStatuses: ITEM_STATUSES,
     orderStatuses: ORDER_STATUSES,
     rateCard,

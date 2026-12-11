@@ -609,7 +609,7 @@ export default function OrderDetailPage() {
         <div className="space-y-4 text-xs">
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 space-y-2 border border-slate-200 dark:border-slate-700">
             <div className="flex justify-between font-bold text-sm text-slate-900 dark:text-white">
-              <span>FreshPress Laundry & Care</span>
+              <span>Xpress Laundry & Drycleaners (Hisar)</span>
               <span>{order.orderId}</span>
             </div>
             <div className="text-slate-500">

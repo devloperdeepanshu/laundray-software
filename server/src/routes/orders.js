@@ -16,6 +16,20 @@ const {
 
 const router = express.Router();
 
+function isOrderCode(id) {
+  const upper = String(id || '').trim().toUpperCase();
+  return upper.startsWith('XP-') || upper.startsWith('FP-');
+}
+
+async function findOrderByParam(id, { populateCustomer = false, lean = false } = {}) {
+  const query = isOrderCode(id)
+    ? Order.findOne({ orderId: String(id).trim().toUpperCase() })
+    : Order.findById(id);
+  if (populateCustomer) query.populate('customer');
+  if (lean) query.lean();
+  return query;
+}
+
 // GET /api/orders?search=&status=&paymentStatus=&page=1&limit=30
 router.get('/', requireAuth, async (req, res, next) => {
   try {
@@ -130,7 +144,7 @@ router.post('/', requireAuth, async (req, res, next) => {
     // Validate & normalize clothing items
     const sanitizedItems = items.map((item, idx) => {
       const category = CLOTHING_CATEGORIES.includes(item.category) ? item.category : 'Other';
-      const serviceType = SERVICE_TYPES.includes(item.serviceType) ? item.serviceType : 'Normal Wash';
+      const serviceType = SERVICE_TYPES.includes(item.serviceType) ? item.serviceType : 'Dry Cleaning';
       const quantity = Math.max(1, Number(item.quantity) || 1);
       const pricePerItem = Math.max(0, Number(item.pricePerItem) || 0);
       const status = ITEM_STATUSES.includes(item.status) ? item.status : 'Received';
@@ -149,7 +163,7 @@ router.post('/', requireAuth, async (req, res, next) => {
     });
 
     const orderSeq = await getNextSequence('orderSeq', 10000);
-    const orderId = `FP-${orderSeq}`;
+    const orderId = `XP-${orderSeq}`;
 
     const order = new Order({
       orderId,
@@ -215,10 +229,7 @@ router.post('/', requireAuth, async (req, res, next) => {
 // GET /api/orders/:id
 router.get('/:id', requireAuth, async (req, res, next) => {
   try {
-    const { id } = req.params;
-    const order = id.startsWith('FP-')
-      ? await Order.findOne({ orderId: id }).populate('customer').lean()
-      : await Order.findById(id).populate('customer').lean();
+    const order = await findOrderByParam(req.params.id, { populateCustomer: true, lean: true });
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found.' });
@@ -233,10 +244,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
 // PUT /api/orders/:id (update order info / clothing items)
 router.put('/:id', requireAuth, async (req, res, next) => {
   try {
-    const { id } = req.params;
-    const order = id.startsWith('FP-')
-      ? await Order.findOne({ orderId: id })
-      : await Order.findById(id);
+    const order = await findOrderByParam(req.params.id);
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found.' });
@@ -298,9 +306,7 @@ router.patch('/:id/items/:itemId/status', requireAuth, async (req, res, next) =>
       return res.status(400).json({ message: `Invalid item status. Allowed: ${ITEM_STATUSES.join(', ')}` });
     }
 
-    const order = id.startsWith('FP-')
-      ? await Order.findOne({ orderId: id })
-      : await Order.findById(id);
+    const order = await findOrderByParam(id);
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found.' });
@@ -367,9 +373,7 @@ router.patch('/:id/items/bulk-status', requireAuth, async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid item status.' });
     }
 
-    const order = id.startsWith('FP-')
-      ? await Order.findOne({ orderId: id })
-      : await Order.findById(id);
+    const order = await findOrderByParam(id);
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found.' });
@@ -426,9 +430,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid order status.' });
     }
 
-    const order = id.startsWith('FP-')
-      ? await Order.findOne({ orderId: id })
-      : await Order.findById(id);
+    const order = await findOrderByParam(id);
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found.' });
@@ -499,9 +501,7 @@ router.post('/:id/payments', requireAuth, async (req, res, next) => {
       return res.status(400).json({ message: 'Payment amount must be greater than 0.' });
     }
 
-    const order = id.startsWith('FP-')
-      ? await Order.findOne({ orderId: id })
-      : await Order.findById(id);
+    const order = await findOrderByParam(id);
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found.' });

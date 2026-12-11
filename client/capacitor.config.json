@@ -1,6 +1,6 @@
 {
-  "appId": "com.freshpress.laundry",
-  "appName": "FreshPress Laundry",
+  "appId": "com.xpresshisar.laundry",
+  "appName": "Xpress Laundry Hisar",
   "webDir": "build",
   "server": {
     "androidScheme": "https",

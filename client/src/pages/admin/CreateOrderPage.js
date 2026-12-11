@@ -24,18 +24,23 @@ import {
 import { useToast } from '../../context/ToastContext';
 
 const QUICK_PRESETS = [
-  { category: 'Shirt', name: 'Formal Shirt', serviceType: 'Wash & Iron' },
-  { category: 'T-Shirt', name: 'Cotton T-Shirt', serviceType: 'Normal Wash' },
-  { category: 'Jeans', name: 'Denim Jeans', serviceType: 'Normal Wash' },
-  { category: 'Trouser', name: 'Formal Trouser', serviceType: 'Steam Press' },
-  { category: 'Suit', name: 'Two-Piece Suit', serviceType: 'Dry Cleaning' },
-  { category: 'Saree', name: 'Silk Saree', serviceType: 'Premium Care' },
-  { category: 'Bedsheet', name: 'Double Bedsheet', serviceType: 'Wash & Iron' },
+  { category: 'T-Shirt', name: 'T-Shirt / Shirt', serviceType: 'Dry Cleaning', pricePerItem: 100 },
+  { category: 'Trouser', name: 'Trousers / Jeans', serviceType: 'Dry Cleaning', pricePerItem: 100 },
+  { category: 'Suit', name: "Men's Suit (2 Pcs)", serviceType: 'Dry Cleaning', pricePerItem: 300 },
+  { category: 'Blazer', name: 'Blazer', serviceType: 'Dry Cleaning', pricePerItem: 250 },
+  { category: 'Kurta Pajama', name: 'Kurta Pajama', serviceType: 'Dry Cleaning', pricePerItem: 200 },
+  { category: 'Ladies Suit', name: 'Ladies Suit', serviceType: 'Dry Cleaning', pricePerItem: 200 },
+  { category: 'Lehenga', name: 'Lehenga', serviceType: 'Dry Cleaning', pricePerItem: 300 },
+  { category: 'Saree', name: 'Saree (Steam Iron)', serviceType: 'Steam Iron', pricePerItem: 70 },
+  { category: 'Blanket', name: 'Blanket (Single)', serviceType: 'Dry Cleaning', pricePerItem: 250 },
+  { category: 'Shoes / Footwear', name: 'Sneaker / Sports Shoes', serviceType: 'Shoe / Bag Care', pricePerItem: 200 },
+  { category: 'Laundry (Per Kg)', name: 'Wash & Fold (Kg)', serviceType: 'Wash & Fold', pricePerItem: 60 },
+  { category: 'Laundry (Per Kg)', name: 'Wash & Steam Iron (Kg)', serviceType: 'Wash & Steam Iron', pricePerItem: 120 },
 ];
 
 function createItem(overrides = {}) {
   const category = overrides.category || 'Shirt';
-  const serviceType = overrides.serviceType || 'Wash & Iron';
+  const serviceType = overrides.serviceType || 'Dry Cleaning';
   const pricePerItem =
     overrides.pricePerItem !== undefined
       ? overrides.pricePerItem
@@ -357,9 +362,31 @@ export default function CreateOrderPage() {
 
       {/* Step 2: Schedule & Instructions */}
       <section className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-100 dark:border-slate-800 shadow-soft space-y-4">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white">
-          2. Order Schedule & Care Notes
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            2. Order Schedule & Care Notes
+          </h2>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { label: '24h Express', days: 1 },
+              { label: '2 Days (Household)', days: 2 },
+              { label: '3 Days (Dryclean)', days: 3 },
+            ].map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() =>
+                  setExpectedDeliveryDate(
+                    new Date(Date.now() + opt.days * 86400000).toISOString().slice(0, 10)
+                  )
+                }
+                className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-300 text-[11px] font-bold hover:bg-blue-100 transition-colors"
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">

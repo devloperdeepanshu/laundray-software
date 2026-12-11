@@ -6,7 +6,12 @@ const Customer = require('../src/models/Customer');
 const Order = require('../src/models/Order');
 const ActivityLog = require('../src/models/ActivityLog');
 const { signToken } = require('../src/middleware/auth');
-const { getSuggestedPrice, CLOTHING_CATEGORIES, SERVICE_TYPES, ITEM_STATUSES } = require('../src/config/constants');
+const {
+  getSuggestedPrice,
+  CLOTHING_CATEGORIES,
+  ACTIVE_SERVICE_TYPES,
+  ITEM_STATUSES,
+} = require('../src/config/constants');
 const { normalizeMobile } = require('../src/utils/customerStats');
 
 async function runVerification() {
@@ -14,12 +19,13 @@ async function runVerification() {
   const app = createApp();
   assert(app, 'Express app should initialize');
 
-  console.log('2. Verifying pricing and constants...');
-  assert.strictEqual(CLOTHING_CATEGORIES.length, 11);
-  assert.strictEqual(SERVICE_TYPES.length, 6);
+  console.log('2. Verifying Xpress Hisar pricing and constants...');
+  assert(CLOTHING_CATEGORIES.length >= 25);
+  assert.strictEqual(ACTIVE_SERVICE_TYPES.length, 9);
   assert.strictEqual(ITEM_STATUSES.length, 7);
-  assert(getSuggestedPrice('Shirt', 'Wash & Iron') > 0);
-  assert(getSuggestedPrice('Suit', 'Dry Cleaning') > getSuggestedPrice('Shirt', 'Ironing'));
+  assert.strictEqual(getSuggestedPrice('Saree', 'Steam Iron'), 70);
+  assert.strictEqual(getSuggestedPrice('Laundry (Per Kg)', 'Wash & Fold'), 60);
+  assert.strictEqual(getSuggestedPrice('Sherwani', 'Dry Cleaning'), 500);
 
   console.log('3. Verifying Customer & Admin Mongoose schema validation...');
   const admin = new Admin({

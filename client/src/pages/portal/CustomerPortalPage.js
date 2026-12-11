@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Sparkles,
   Search,
@@ -19,10 +19,15 @@ import {
   ChevronRight,
   Tag,
   PackageCheck,
+  Star,
+  Truck,
+  Zap,
+  MapPin,
 } from 'lucide-react';
 import { portalApi } from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { useTheme } from '../../context/ThemeContext';
+import { SHOP_CONFIG } from '../../config/shopConfig';
 import {
   ITEM_STATUSES,
   formatCurrency,
@@ -54,39 +59,27 @@ export default function CustomerPortalPage() {
   const [customerSummary, setCustomerSummary] = useState(null);
   const [customerOrders, setCustomerOrders] = useState([]);
 
-  const [catalog, setCatalog] = useState(null);
-  const [showRates, setShowRates] = useState(false);
+  const [activeRateTab, setActiveRateTab] = useState(SHOP_CONFIG.rateSections[0].id);
   const [serverModalOpen, setServerModalOpen] = useState(false);
   const [liveConnected, setLiveConnected] = useState(false);
 
-  // Load rate card catalog once
-  useEffect(() => {
-    portalApi
-      .getCatalog()
-      .then((res) => setCatalog(res))
-      .catch(() => {});
+  const performOrderTrack = useCallback(async (idToTrack) => {
+    const clean = String(idToTrack || '').trim().toUpperCase();
+    if (!clean) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await portalApi.trackOrder(clean);
+      setActiveOrder(res.order);
+      setCustomerSummary(null);
+      setCustomerOrders([]);
+    } catch (err) {
+      setActiveOrder(null);
+      setError(err.message || 'Order not found.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
-
-  const performOrderTrack = useCallback(
-    async (idToTrack) => {
-      const clean = String(idToTrack || '').trim().toUpperCase();
-      if (!clean) return;
-      setLoading(true);
-      setError('');
-      try {
-        const res = await portalApi.trackOrder(clean);
-        setActiveOrder(res.order);
-        setCustomerSummary(null);
-        setCustomerOrders([]);
-      } catch (err) {
-        setActiveOrder(null);
-        setError(err.message || 'Order not found.');
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
 
   const performMobileLookup = useCallback(async (mobileToTrack) => {
     const clean = String(mobileToTrack || '').trim();
@@ -108,7 +101,6 @@ export default function CustomerPortalPage() {
     }
   }, []);
 
-  // Auto-track if /track/:orderId route param is present
   useEffect(() => {
     if (routeOrderId) {
       setMode('order');
@@ -117,7 +109,6 @@ export default function CustomerPortalPage() {
     }
   }, [routeOrderId, performOrderTrack]);
 
-  // Real-time Socket.IO subscription for active order / mobile
   useEffect(() => {
     if (!activeOrder?.orderId && !customerSummary?.mobile) return undefined;
 
@@ -170,16 +161,9 @@ export default function CustomerPortalPage() {
     }
   };
 
-  const quickTry = (type, value) => {
-    setMode(type);
-    setQuery(value);
-    if (type === 'order') {
-      navigate(`/track/${value}`);
-      performOrderTrack(value);
-    } else {
-      navigate('/');
-      performMobileLookup(value);
-    }
+  const scrollToRates = () => {
+    const el = document.getElementById('xpress-rate-card');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
   const totalItems = activeOrder?.items?.length || 0;
@@ -187,24 +171,34 @@ export default function CustomerPortalPage() {
     (i) => i.status === 'Ready' || i.status === 'Delivered'
   ).length;
   const orderStageIdx = activeOrder ? getOrderStageIndex(activeOrder.status) : 0;
+  const currentRateSection =
+    SHOP_CONFIG.rateSections.find((s) => s.id === activeRateTab) || SHOP_CONFIG.rateSections[0];
 
   return (
     <div className="min-h-app bg-[#F5F8FC] dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 flex flex-col safe-pb">
       {/* Top Hero Header */}
-      <header className="bg-gradient-to-br from-[#0F2557] via-[#15357A] to-[#0D9488] text-white safe-pt pb-14 px-4 sm:px-6 relative overflow-hidden">
-        <div className="absolute -top-20 -right-20 w-72 h-72 bg-sky-400/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="max-w-4xl mx-auto relative z-10">
+      <header className="bg-gradient-to-br from-[#0F2557] via-[#133275] to-[#0D9488] text-white safe-pt pb-16 px-4 sm:px-6 relative overflow-hidden">
+        <div className="absolute -top-24 -right-24 w-80 h-80 bg-lime-400/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-sky-400/20 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="max-w-5xl mx-auto relative z-10">
+          {/* Nav */}
           <div className="flex items-center justify-between gap-3 py-3">
             <Link to="/" className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/20">
-                <Sparkles className="w-5 h-5 text-sky-300" />
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-lime-400 to-teal-400 flex items-center justify-center shadow-lg">
+                <Sparkles className="w-5 h-5 text-[#0F2557]" />
               </div>
               <div>
-                <span className="font-extrabold text-lg tracking-tight block leading-none">
-                  FreshPress
-                </span>
-                <span className="text-[11px] text-sky-200/85 font-medium">
-                  Garment Care & Live Tracker
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-lg tracking-tight leading-none">
+                    XPRESS
+                  </span>
+                  <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-lime-400 text-[#0F2557] uppercase">
+                    Hisar
+                  </span>
+                </div>
+                <span className="text-[11px] text-sky-100/85 font-medium block mt-0.5">
+                  Laundry & Drycleaners
                 </span>
               </div>
             </Link>
@@ -212,10 +206,10 @@ export default function CustomerPortalPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowRates((v) => !v)}
+                onClick={scrollToRates}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors"
               >
-                <Tag className="w-3.5 h-3.5" />
+                <Tag className="w-3.5 h-3.5 text-lime-300" />
                 Rate Card
               </button>
               <button
@@ -244,26 +238,41 @@ export default function CustomerPortalPage() {
             </div>
           </div>
 
-          <div className="mt-6 sm:mt-8 text-center max-w-2xl mx-auto">
+          {/* Trust Pills */}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/15 text-amber-200">
+              <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+              {SHOP_CONFIG.googleRating} · {SHOP_CONFIG.happyCustomers}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-lime-400/20 border border-lime-300/30 text-lime-200">
+              <Truck className="w-3.5 h-3.5" />
+              Free Pickup & Delivery within 5 KM
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-400/20 border border-sky-300/30 text-sky-100">
+              <Zap className="w-3.5 h-3.5 text-amber-300" />
+              24-Hour Express Service
+            </span>
+          </div>
+
+          <div className="mt-5 text-center max-w-2xl mx-auto">
             <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-              Track every garment in real time
+              {SHOP_CONFIG.name}
             </h1>
-            <p className="text-xs sm:text-sm text-sky-100/90 mt-2">
-              Enter your Order ID or registered mobile number to check live washing, pressing &
-              pickup readiness.
+            <p className="text-xs sm:text-sm text-sky-100/90 mt-2 font-medium">
+              {SHOP_CONFIG.tagline} · <span className="text-lime-300 font-bold">{SHOP_CONFIG.city}</span>
             </p>
           </div>
         </div>
       </header>
 
-      {/* Floating Search Card */}
-      <main className="flex-1 px-4 sm:px-6 -mt-8 relative z-20 max-w-4xl w-full mx-auto pb-12 space-y-6">
+      {/* Main Container */}
+      <main className="flex-1 px-4 sm:px-6 -mt-9 relative z-20 max-w-5xl w-full mx-auto pb-12 space-y-8">
+        {/* Floating Order Tracking Card */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-card border border-slate-100 dark:border-slate-800 space-y-4"
         >
-          {/* Mode Toggle */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
               <button
@@ -279,7 +288,7 @@ export default function CustomerPortalPage() {
                 }`}
               >
                 <Hash className="w-3.5 h-3.5" />
-                By Order ID
+                Track by Order ID
               </button>
               <button
                 type="button"
@@ -294,17 +303,17 @@ export default function CustomerPortalPage() {
                 }`}
               >
                 <Phone className="w-3.5 h-3.5" />
-                By Mobile Number
+                Track by Mobile Number
               </button>
             </div>
 
             <button
               type="button"
-              onClick={() => setShowRates((v) => !v)}
+              onClick={scrollToRates}
               className="sm:hidden inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-sky-400"
             >
               <Tag className="w-3.5 h-3.5" />
-              {showRates ? 'Hide Rates' : 'View Rate Card'}
+              View Rate Card
             </button>
           </div>
 
@@ -317,8 +326,8 @@ export default function CustomerPortalPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   mode === 'order'
-                    ? 'Enter Order ID (e.g. FP-10001)'
-                    : 'Enter Mobile Number (e.g. 9876543210)'
+                    ? 'Enter your Receipt Order ID (e.g. XP-10001)'
+                    : 'Enter your registered 10-digit mobile number'
                 }
                 className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
@@ -328,94 +337,13 @@ export default function CustomerPortalPage() {
               disabled={loading}
               className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#0F2557] to-blue-600 hover:from-blue-700 hover:to-blue-600 text-white text-sm font-bold shadow-glow transition-all disabled:opacity-60 shrink-0"
             >
-              {loading ? 'Searching...' : 'Track Laundry'}
+              {loading ? 'Searching...' : 'Track Order'}
             </button>
           </form>
-
-          {/* Demo Quick-Try Chips */}
-          <div className="flex items-center gap-2 flex-wrap text-xs">
-            <span className="text-slate-400 font-semibold">Try sample:</span>
-            <button
-              type="button"
-              onClick={() => quickTry('order', 'FP-10001')}
-              className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-sky-300 font-bold hover:bg-blue-100 transition-colors"
-            >
-              FP-10001 (In Progress)
-            </button>
-            <button
-              type="button"
-              onClick={() => quickTry('order', 'FP-10002')}
-              className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 font-bold hover:bg-teal-100 transition-colors"
-            >
-              FP-10002 (Ready)
-            </button>
-            <button
-              type="button"
-              onClick={() => quickTry('mobile', '9876543210')}
-              className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-200 transition-colors"
-            >
-              Mobile: 9876543210
-            </button>
-          </div>
         </motion.div>
 
-        {/* Rate Card Panel (Toggleable) */}
-        <AnimatePresence>
-          {showRates && catalog && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
-            >
-              <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-100 dark:border-slate-800 shadow-soft">
-                <h2 className="text-base font-extrabold text-slate-900 dark:text-white mb-3">
-                  Transparent Service Rate Card (₹ per piece)
-                </h2>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                        <th className="py-2 pr-3 font-bold">Garment</th>
-                        {catalog.services.map((srv) => (
-                          <th key={srv} className="py-2 px-2 font-bold whitespace-nowrap">
-                            {srv}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {catalog.rateCard.map((row) => (
-                        <tr
-                          key={row.category}
-                          className="border-b border-slate-100 dark:border-slate-800/60"
-                        >
-                          <td className="py-2 pr-3 font-bold text-slate-900 dark:text-white">
-                            {row.category}
-                          </td>
-                          {catalog.services.map((srv) => (
-                            <td key={srv} className="py-2 px-2 text-slate-600 dark:text-slate-300">
-                              ₹{row.prices[srv]}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* Error state */}
-        {error && (
-          <EmptyState
-            icon={Shirt}
-            title="Order Not Found"
-            description={error}
-          />
-        )}
+        {error && <EmptyState icon={Shirt} title="Order Not Found" description={error} />}
 
         {/* Customer Mobile Lookup Multi-Order Selector */}
         {customerSummary && (
@@ -469,7 +397,6 @@ export default function CustomerPortalPage() {
             animate={{ opacity: 1, y: 0 }}
             className="space-y-5"
           >
-            {/* Live Order Status Card */}
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-100 dark:border-slate-800 shadow-card space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -503,7 +430,6 @@ export default function CustomerPortalPage() {
                 </div>
               </div>
 
-              {/* Overall Delivery Stepper */}
               <div className="pt-2">
                 <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                   {ORDER_STAGES.map((stage, idx) => {
@@ -541,8 +467,8 @@ export default function CustomerPortalPage() {
                 <div className="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 flex items-center gap-3 text-xs text-teal-900 dark:text-teal-200 font-semibold">
                   <PackageCheck className="w-5 h-5 text-teal-600 shrink-0" />
                   <span>
-                    Great news! All your garments are fresh, pressed, and ready for pickup at
-                    FreshPress.
+                    All your garments are fresh, steam-finished, and ready for pickup or delivery
+                    from {SHOP_CONFIG.name}, {SHOP_CONFIG.city}.
                   </span>
                 </div>
               )}
@@ -550,16 +476,14 @@ export default function CustomerPortalPage() {
 
             {/* Individual Clothing Item Tracking */}
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-100 dark:border-slate-800 shadow-soft space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Shirt className="w-5 h-5 text-blue-600" />
-                    Garment-by-Garment Live Status
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    See the exact laundry stage for each individual clothing item
-                  </p>
-                </div>
+              <div>
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Shirt className="w-5 h-5 text-blue-600" />
+                  Garment-by-Garment Live Status
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Real-time progress for each individual item in your order
+                </p>
               </div>
 
               <div className="space-y-3">
@@ -597,7 +521,6 @@ export default function CustomerPortalPage() {
                         </div>
                       </div>
 
-                      {/* Item stage progress */}
                       <div>
                         <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mb-2">
                           <div
@@ -690,45 +613,138 @@ export default function CustomerPortalPage() {
           </motion.div>
         )}
 
-        {/* Default Welcome Hint when no search performed yet */}
-        {!activeOrder && !loading && !error && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-soft">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-sky-400 flex items-center justify-center mb-3">
-                <Radio className="w-5 h-5" />
+        {/* Pickup & Express Delivery Strip */}
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {SHOP_CONFIG.deliveryZones.map((zone) => (
+            <div
+              key={zone.label}
+              className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-100 dark:border-slate-800 shadow-soft flex items-center justify-between gap-3"
+            >
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">
+                  {zone.badge}
+                </span>
+                <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white mt-0.5">
+                  {zone.label}
+                </h3>
               </div>
-              <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                Real-Time Tracking
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Watch your clothes progress from washing to steam pressing and quality check live.
+              <span className="px-3 py-1.5 rounded-xl bg-[#0F2557] text-lime-300 text-xs font-extrabold shrink-0">
+                {zone.charge}
+              </span>
+            </div>
+          ))}
+        </section>
+
+        {/* Services Grid */}
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
+                Our Garment & Care Services
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Specialized drycleaning, wet cleaning, steam iron, shoes & household care in{' '}
+                {SHOP_CONFIG.city}
               </p>
             </div>
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-soft">
-              <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-3">
-                <Shirt className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                Item-Level Precision
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Track each shirt, suit, saree, or blanket individually inside a single order.
-              </p>
-            </div>
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-soft">
-              <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-3">
-                <Wallet className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                Digital Billing Clarity
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Review itemized pricing, advance payments, and remaining dues anytime.
-              </p>
-            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 rounded-full self-start">
+              <Zap className="w-3.5 h-3.5" />
+              {SHOP_CONFIG.expressHighlight}
+            </span>
           </div>
-        )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {SHOP_CONFIG.servicesSummary.map((srv) => (
+              <div
+                key={srv.title}
+                className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-soft flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <h3 className="font-extrabold text-sm text-[#0F2557] dark:text-white">
+                      {srv.title}
+                    </h3>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-sky-300">
+                      {srv.turnAround}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {srv.desc}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Official Xpress Rate Card */}
+        <section
+          id="xpress-rate-card"
+          className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-100 dark:border-slate-800 shadow-card space-y-5"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                <Tag className="w-5 h-5 text-teal-600" />
+                Xpress Hisar — Official Price List
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Transparent rates for Men&apos;s Wear, Women&apos;s Wear, Household, Shoes, Bags,
+                Steam Iron & Chark
+              </p>
+            </div>
+            <span className="text-xs font-bold px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 self-start">
+              {currentRateSection.delivery}
+            </span>
+          </div>
+
+          {/* Category Tabs */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {SHOP_CONFIG.rateSections.map((section) => (
+              <button
+                key={section.id}
+                type="button"
+                onClick={() => setActiveRateTab(section.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                  activeRateTab === section.id
+                    ? 'bg-[#0F2557] text-white dark:bg-blue-600 shadow-sm'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                {section.title}
+              </button>
+            ))}
+          </div>
+
+          {/* Rate Rows */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {currentRateSection.items.map((item) => (
+              <div
+                key={item.name}
+                className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800"
+              >
+                <span className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100">
+                  {item.name}
+                </span>
+                <span className="text-xs sm:text-sm font-extrabold text-[#0F2557] dark:text-sky-300 shrink-0">
+                  {item.price}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
       </main>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 py-6 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+          <div className="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-teal-600" />
+            {SHOP_CONFIG.name} · {SHOP_CONFIG.fullLocation}
+          </div>
+          <div>{SHOP_CONFIG.tagline}</div>
+        </div>
+      </footer>
 
       <ServerConfigModal isOpen={serverModalOpen} onClose={() => setServerModalOpen(false)} />
     </div>
