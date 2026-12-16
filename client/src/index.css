@@ -84,9 +84,46 @@ body {
   background-size: 800px 100%;
 }
 
-/* Print receipt helper */
+/* Print receipt & thermal tags helper */
+#thermal-print-portal {
+  display: none;
+}
+
 @media print {
   .no-print {
     display: none !important;
+  }
+
+  body.printing-thermal {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.printing-thermal > *:not(#thermal-print-portal) {
+    display: none !important;
+  }
+
+  body.printing-thermal #thermal-print-portal {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .thermal-tag-break {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .thermal-tag-break:last-child {
+    page-break-after: auto;
+    break-after: auto;
   }
 }

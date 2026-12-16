@@ -1,0 +1,429 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Printer, Tag, CheckSquare, Square, Layers } from 'lucide-react';
+import Modal from './Modal';
+import { SHOP_CONFIG } from '../../config/shopConfig';
+import { formatCurrency, formatDate } from '../../config/constants';
+
+const PAPER_SIZES = [
+  { id: 'matchbox58', label: '58mm Roll — Matchbox Size (50×38mm)', cssSize: '58mm auto', widthClass: 'w-[50mm]' },
+  { id: 'sticker50x38', label: '50×38mm Matchbox Sticker', cssSize: '50mm 38mm', widthClass: 'w-[48mm]' },
+  { id: '80mm', label: '80mm Roll (Compact)', cssSize: '80mm auto', widthClass: 'w-[56mm]' },
+  { id: 'a4', label: 'A4 Sheet (Matchbox Grid)', cssSize: 'A4 portrait', widthClass: 'w-[50mm]' },
+];
+
+const PAPER_STORAGE_KEY = 'xpress_thermal_paper_size_v2';
+
+function getSavedPaperSize() {
+  try {
+    const saved = window.localStorage.getItem(PAPER_STORAGE_KEY);
+    if (PAPER_SIZES.some((p) => p.id === saved)) return saved;
+  } catch (e) {
+    // Ignore storage issues
+  }
+  return 'matchbox58';
+}
+
+function buildTagList(order, perPiece = true) {
+  if (!order?.items?.length) return [];
+  const tags = [];
+
+  if (perPiece) {
+    let globalCounter = 0;
+    const totalPieces = order.items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
+    for (const item of order.items) {
+      const qty = Math.max(1, Number(item.quantity) || 1);
+      for (let p = 1; p <= qty; p += 1) {
+        globalCounter += 1;
+        tags.push({
+          key: `${item._id || item.name}-${p}`,
+          globalIndex: globalCounter,
+          globalTotal: totalPieces,
+          pieceIndex: p,
+          pieceTotal: qty,
+          itemName: item.name,
+          category: item.category,
+          serviceType: item.serviceType,
+          notes: item.notes || '',
+        });
+      }
+    }
+  } else {
+    order.items.forEach((item, idx) => {
+      tags.push({
+        key: `${item._id || item.name}-${idx}`,
+        globalIndex: idx + 1,
+        globalTotal: order.items.length,
+        pieceIndex: 1,
+        pieceTotal: Number(item.quantity) || 1,
+        isGroupedLine: true,
+        itemName: item.name,
+        category: item.category,
+        serviceType: item.serviceType,
+        notes: item.notes || '',
+      });
+    });
+  }
+
+  return tags;
+}
+
+function BarcodeStrip({ value }) {
+  const bars = useMemo(() => {
+    const text = String(value || 'XPRESS');
+    const widths = [];
+    for (let i = 0; i < text.length; i += 1) {
+      const code = text.charCodeAt(i);
+      widths.push((code % 3) + 1, ((code >> 2) % 2) + 1, ((code >> 4) % 3) + 1);
+    }
+    return widths;
+  }, [value]);
+
+  let x = 0;
+  return (
+    <svg
+      viewBox={`0 0 ${bars.reduce((a, b) => a + b + 1, 0)} 12`}
+      className="w-full h-2.5 text-black"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {bars.map((w, idx) => {
+        const rectX = x;
+        x += w + 1.2;
+        return idx % 2 === 0 ? (
+          <rect key={idx} x={rectX} y="0" width={w} height="12" fill="currentColor" />
+        ) : null;
+      })}
+    </svg>
+  );
+}
+
+function ThermalTagCard({ order, tag, paperSize, showPayment, showBarcode, isPrintMode = false }) {
+  const paper = PAPER_SIZES.find((p) => p.id === paperSize) || PAPER_SIZES[0];
+  const isSticker = paperSize === 'sticker50x38';
+
+  return (
+    <div
+      className={`bg-white text-black font-mono ${
+        isPrintMode ? `${paper.widthClass} mx-auto` : 'w-full max-w-[210px] mx-auto'
+      } p-1.5 text-[9.5px] leading-[1.2] border ${
+        isSticker ? 'border-black' : 'border-dashed border-black'
+      } ${isPrintMode && paperSize !== 'a4' ? 'thermal-tag-break' : ''}`}
+    >
+      {/* Top Row: Shop + Order ID + Tag Count */}
+      <div className="flex items-center justify-between gap-1 border-b border-black pb-0.5">
+        <span className="font-black text-[9px] uppercase tracking-tight">
+          {SHOP_CONFIG.shortName}
+        </span>
+        <span className="font-black text-[11px] tracking-wide">{order.orderId}</span>
+        <span className="font-black bg-black text-white px-1 py-0 text-[8.5px]">
+          {tag.globalIndex}/{tag.globalTotal}
+        </span>
+      </div>
+
+      {/* Customer Name & Mobile */}
+      <div className="mt-0.5 font-bold text-[9px] truncate">
+        {order.customerName} · {order.customerMobile}
+      </div>
+
+      {/* Garment & Service Box */}
+      <div className="mt-0.5 border border-black px-1 py-0.5 bg-black/5">
+        <div className="font-black text-[9.5px] uppercase truncate">
+          {tag.isGroupedLine
+            ? `${tag.pieceTotal}x ${tag.itemName}`
+            : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`}
+        </div>
+        <div className="flex items-center justify-between text-[8.5px] font-bold">
+          <span className="truncate">{tag.serviceType.toUpperCase()}</span>
+          <span className="shrink-0 ml-1">{tag.category}</span>
+        </div>
+      </div>
+
+      {/* Order Date, Due Date & Paid/Due */}
+      <div className="flex items-center justify-between mt-0.5 text-[8.5px] font-bold">
+        <span>In:{formatDate(order.receivedDate).slice(0, 6)}</span>
+        <span>Due:{formatDate(order.expectedDeliveryDate).slice(0, 6)}</span>
+        {showPayment && (
+          <span>
+            {Number(order.remainingPayment) > 0
+              ? `DUE ${formatCurrency(order.remainingPayment)}`
+              : 'PAID'}
+          </span>
+        )}
+      </div>
+
+      {/* Optional Note */}
+      {(tag.notes || order.specialInstructions) && (
+        <div className="mt-0.5 text-[8px] font-semibold truncate border-t border-dotted border-black pt-0.5">
+          * {tag.notes || order.specialInstructions}
+        </div>
+      )}
+
+      {/* Optional Compact Barcode */}
+      {showBarcode && (
+        <div className="mt-0.5 pt-0.5 border-t border-dotted border-black">
+          <BarcodeStrip value={`${order.orderId}-${tag.globalIndex}`} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
+  const [perPiece, setPerPiece] = useState(true);
+  const [paperSize, setPaperSize] = useState(getSavedPaperSize);
+  const [showPayment, setShowPayment] = useState(true);
+  const [showBarcode, setShowBarcode] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState([]);
+  const [portalTarget, setPortalTarget] = useState(null);
+
+  const tags = useMemo(() => buildTagList(order, perPiece), [order, perPiece]);
+
+  useEffect(() => {
+    setSelectedKeys(tags.map((t) => t.key));
+  }, [tags]);
+
+  useEffect(() => {
+    let el = document.getElementById('thermal-print-portal');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'thermal-print-portal';
+      document.body.appendChild(el);
+    }
+    setPortalTarget(el);
+  }, []);
+
+  const handlePaperChange = (id) => {
+    setPaperSize(id);
+    try {
+      window.localStorage.setItem(PAPER_STORAGE_KEY, id);
+    } catch (e) {
+      // Ignore storage errors
+    }
+  };
+
+  const toggleTag = (key) => {
+    setSelectedKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const selectedTags = tags.filter((t) => selectedKeys.includes(t.key));
+
+  const handlePrint = () => {
+    if (!selectedTags.length) return;
+    const paper = PAPER_SIZES.find((p) => p.id === paperSize) || PAPER_SIZES[0];
+
+    let pageStyle = document.getElementById('thermal-page-size-style');
+    if (!pageStyle) {
+      pageStyle = document.createElement('style');
+      pageStyle.id = 'thermal-page-size-style';
+      document.head.appendChild(pageStyle);
+    }
+    pageStyle.textContent = `@page { size: ${paper.cssSize}; margin: ${
+      paper.id === 'a4' ? '6mm' : '0'
+    }; }`;
+
+    document.body.classList.add('printing-thermal');
+
+    const cleanup = () => {
+      document.body.classList.remove('printing-thermal');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+
+    setTimeout(() => {
+      window.print();
+      setTimeout(cleanup, 1500);
+    }, 60);
+  };
+
+  if (!order) return null;
+
+  return (
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        title={`Print Matchbox Tags · ${order.orderId}`}
+        subtitle={`${order.customerName} · Received ${formatDate(order.receivedDate)}`}
+        maxWidth="max-w-3xl"
+      >
+        <div className="space-y-4">
+          {/* Printer & Mode Controls */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                Tag Size / Thermal Paper
+              </label>
+              <select
+                value={paperSize}
+                onChange={(e) => handlePaperChange(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+              >
+                {PAPER_SIZES.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col justify-between gap-2">
+              <label className="block text-[11px] font-bold uppercase text-slate-500">
+                Tag Mode
+              </label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPerPiece(true)}
+                  className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold border transition-all inline-flex items-center justify-center gap-1 ${
+                    perPiece
+                      ? 'bg-[#0F2557] text-white border-[#0F2557] dark:bg-blue-600'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <Tag className="w-3.5 h-3.5" />
+                  1 Tag / Piece
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPerPiece(false)}
+                  className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold border transition-all inline-flex items-center justify-center gap-1 ${
+                    !perPiece
+                      ? 'bg-[#0F2557] text-white border-[#0F2557] dark:bg-blue-600'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  1 Tag / Item
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Selection & Visibility Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedKeys(
+                    selectedKeys.length === tags.length ? [] : tags.map((t) => t.key)
+                  )
+                }
+                className="font-bold text-blue-600 dark:text-sky-400 hover:underline"
+              >
+                {selectedKeys.length === tags.length ? 'Deselect All' : 'Select All'} ({selectedKeys.length}/{tags.length})
+              </button>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-600 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={showPayment}
+                  onChange={(e) => setShowPayment(e.target.checked)}
+                  className="w-3.5 h-3.5 accent-blue-600"
+                />
+                Paid/Due
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-600 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={showBarcode}
+                  onChange={(e) => setShowBarcode(e.target.checked)}
+                  className="w-3.5 h-3.5 accent-blue-600"
+                />
+                Barcode
+              </label>
+            </div>
+
+            <span className="text-[11px] text-slate-400">
+              Compact matchbox size (~50×38mm)
+            </span>
+          </div>
+
+          {/* Tag Previews Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[46vh] overflow-y-auto p-1">
+            {tags.map((tag) => {
+              const selected = selectedKeys.includes(tag.key);
+              return (
+                <div
+                  key={tag.key}
+                  onClick={() => toggleTag(tag.key)}
+                  className={`relative cursor-pointer rounded-xl p-1.5 border-2 transition-all ${
+                    selected
+                      ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/20'
+                      : 'border-slate-200 dark:border-slate-800 opacity-50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between px-1 pb-1 text-[10px] font-bold">
+                    <span className="text-slate-500">
+                      {selected ? 'Selected' : 'Excluded'}
+                    </span>
+                    {selected ? (
+                      <CheckSquare className="w-3.5 h-3.5 text-blue-600" />
+                    ) : (
+                      <Square className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                  </div>
+                  <ThermalTagCard
+                    order={order}
+                    tag={tag}
+                    paperSize={paperSize}
+                    showPayment={showPayment}
+                    showBarcode={showBarcode}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Action Footer */}
+          <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              disabled={selectedTags.length === 0}
+              onClick={handlePrint}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0F2557] to-blue-600 hover:from-blue-700 hover:to-blue-600 text-white text-xs sm:text-sm font-extrabold shadow-glow disabled:opacity-50"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Print {selectedTags.length} Matchbox Tag(s)</span>
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Isolated Print Output Portal */}
+      {isOpen &&
+        portalTarget &&
+        createPortal(
+          <div
+            className={
+              paperSize === 'a4'
+                ? 'grid grid-cols-3 gap-2 p-2 bg-white'
+                : 'flex flex-col items-center gap-1.5 py-0.5 bg-white'
+            }
+          >
+            {selectedTags.map((tag) => (
+              <ThermalTagCard
+                key={`print-${tag.key}`}
+                order={order}
+                tag={tag}
+                paperSize={paperSize}
+                showPayment={showPayment}
+                showBarcode={showBarcode}
+                isPrintMode
+              />
+            ))}
+          </div>,
+          portalTarget
+        )}
+    </>
+  );
+}

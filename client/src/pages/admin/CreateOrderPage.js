@@ -273,7 +273,7 @@ export default function CreateOrderPage() {
       } else {
         showToast(`Order ${res.order.orderId} created!`);
       }
-      navigate(`/admin/orders/${res.order.orderId}`);
+      navigate(`/admin/orders/${res.order.orderId}?printTags=1`);
     } catch (err) {
       showToast(err.message || 'Failed to create order.', 'error');
     } finally {

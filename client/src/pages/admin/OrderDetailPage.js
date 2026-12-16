@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ChevronLeft,
@@ -17,6 +17,7 @@ import {
   Receipt,
   MessageCircle,
   ExternalLink,
+  Printer,
 } from 'lucide-react';
 import { ordersApi } from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -31,18 +32,21 @@ import {
 import StatusBadge from '../../components/common/StatusBadge';
 import GarmentVisual from '../../components/common/GarmentVisual';
 import Modal from '../../components/common/Modal';
+import ThermalTagPrinterModal from '../../components/common/ThermalTagPrinterModal';
 import EmptyState from '../../components/common/EmptyState';
 import { ListRowsSkeleton } from '../../components/common/LoadingSkeleton';
 import { useToast } from '../../context/ToastContext';
 
 export default function OrderDetailPage() {
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingItemId, setUpdatingItemId] = useState(null);
+  const [tagPrinterOpen, setTagPrinterOpen] = useState(false);
 
   // Payment modal
   const [payModalOpen, setPayModalOpen] = useState(false);
@@ -77,6 +81,13 @@ export default function OrderDetailPage() {
   useEffect(() => {
     loadOrder();
   }, [loadOrder]);
+
+  useEffect(() => {
+    if (order && searchParams.get('printTags') === '1') {
+      setTagPrinterOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [order, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!order?.orderId) return undefined;
@@ -274,6 +285,14 @@ export default function OrderDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTagPrinterOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F2557] hover:bg-blue-700 text-white text-xs font-bold shadow-md"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Print Tags
+          </button>
           <button
             type="button"
             disabled={sendingWa}
@@ -797,6 +816,12 @@ export default function OrderDetailPage() {
           </div>
         </div>
       </Modal>
+
+      <ThermalTagPrinterModal
+        isOpen={tagPrinterOpen}
+        onClose={() => setTagPrinterOpen(false)}
+        order={order}
+      />
     </div>
   );
 }
