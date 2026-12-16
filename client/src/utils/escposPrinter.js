@@ -28,51 +28,49 @@ function twoColLine(left, right, width = 32) {
 export function buildSingleTagEscPos(
   order,
   tag,
-  { showPayment = true, lineWidth = 32, feedLines = 3 } = {}
+  { showPayment = true, lineWidth = 32, feedLines = 1 } = {}
 ) {
   const chunks = [];
   const push = (...bytes) => chunks.push(...bytes);
   const text = (s) => chunks.push(...encodeAscii(s));
 
-  // Initialize & set compact line spacing
+  // Initialize & set tight line spacing
   push(ESC, 0x40);
   push(ESC, 0x61, 0x00);
-  push(ESC, 0x33, 24);
+  push(ESC, 0x33, 22);
 
-  // Line 1: Shop + Order ID + Tag counter (Bold)
-  push(ESC, 0x45, 0x01);
-  text(
-    twoColLine(
-      `${SHOP_CONFIG.shortName} ${order.orderId}`,
-      `TAG ${tag.globalIndex}/${tag.globalTotal}`,
-      lineWidth
-    )
-  );
-  push(ESC, 0x45, 0x00);
+  // Line 1: Order ID + Tag counter (Bold + Double-Height for crisp readability)
+  push(ESC, 0x45, 0x01); // Bold ON
+  push(GS, 0x21, 0x01);  // Double-height ON
+  text(twoColLine(`${order.orderId}`, `TAG ${tag.globalIndex}/${tag.globalTotal}`, lineWidth));
+  push(GS, 0x21, 0x00);  // Normal size
+  push(ESC, 0x45, 0x00); // Bold OFF
 
-  // Line 2: Customer Name & Mobile
-  text(`${String(order.customerName || '').slice(0, 18)} | ${order.customerMobile || ''}\n`);
+  // Line 2: Shop + Customer Name & Mobile
+  text(`${SHOP_CONFIG.shortName} | ${String(order.customerName || '').slice(0, 14)} ${order.customerMobile || ''}\n`);
 
-  // Line 3: Garment Name + Piece index (Bold)
+  // Line 3: Garment Name + Piece index (Bold + Double-Height)
   const garmentTitle = tag.isGroupedLine
     ? `${tag.pieceTotal}x ${tag.itemName}`
     : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`;
   push(ESC, 0x45, 0x01);
+  push(GS, 0x21, 0x01);
   text(`${garmentTitle.slice(0, lineWidth)}\n`);
+  push(GS, 0x21, 0x00);
   push(ESC, 0x45, 0x00);
 
-  // Line 4: Service Type + Category
-  text(twoColLine(tag.serviceType.toUpperCase(), tag.category, lineWidth));
-
-  // Line 5: Dates & Payment
+  // Line 4: Service Type + Dates + Payment compactly
   const inDate = formatDate(order.receivedDate).slice(0, 6);
   const dueDate = formatDate(order.expectedDeliveryDate).slice(0, 6);
   const payText = showPayment
     ? Number(order.remainingPayment) > 0
-      ? `DUE Rs.${Math.round(order.remainingPayment)}`
+      ? `DUE:${Math.round(order.remainingPayment)}`
       : 'PAID'
     : '';
-  text(twoColLine(`In:${inDate} Due:${dueDate}`, payText, lineWidth));
+  push(ESC, 0x45, 0x01);
+  text(twoColLine(tag.serviceType.toUpperCase(), payText || tag.category, lineWidth));
+  push(ESC, 0x45, 0x00);
+  text(twoColLine(`In:${inDate}  Due:${dueDate}`, tag.category, lineWidth));
 
   // Optional short care note
   const note = tag.notes || order.specialInstructions;
@@ -80,11 +78,13 @@ export function buildSingleTagEscPos(
     text(`* ${String(note).slice(0, lineWidth - 2)}\n`);
   }
 
-  // Cut / Tear line + feed enough to clear tear blade cleanly
+  // Cut / Tear line with minimal micro-feed (no extra GS V blank paper feed)
   text(`${'-'.repeat(lineWidth)}\n`);
-  push(ESC, 0x64, Math.max(1, feedLines));
+  const lines = Math.max(0, Number(feedLines) || 0);
+  if (lines > 0) {
+    push(ESC, 0x64, lines);
+  }
   push(ESC, 0x32);
-  push(GS, 0x56, 0x42, 0x00);
 
   return new Uint8Array(chunks);
 }
@@ -139,6 +139,7 @@ export async function printTagsSequentiallyViaSerial(
     baudRate = 9600,
     forceSelectPort = false,
     delaySeconds = 10,
+    feedLines = 1,
     showPayment = true,
     lineWidth = 32,
     onProgress,
@@ -191,7 +192,7 @@ export async function printTagsSequentiallyViaSerial(
       const bytes = buildSingleTagEscPos(order, tag, {
         showPayment,
         lineWidth,
-        feedLines: delaySeconds > 0 ? 3 : i === tags.length - 1 ? 3 : 2,
+        feedLines,
       });
 
       const chunkSize = 256;
@@ -242,6 +243,7 @@ export async function printTagsSequentiallyViaBle(
   tags,
   {
     delaySeconds = 10,
+    feedLines = 1,
     showPayment = true,
     lineWidth = 32,
     onProgress,
@@ -297,7 +299,7 @@ export async function printTagsSequentiallyViaBle(
       const bytes = buildSingleTagEscPos(order, tag, {
         showPayment,
         lineWidth,
-        feedLines: delaySeconds > 0 ? 3 : i === tags.length - 1 ? 3 : 2,
+        feedLines,
       });
 
       const chunkSize = 100;

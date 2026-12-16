@@ -123,48 +123,48 @@ function ThermalTagCard({ order, tag, paperSize, showPayment, showBarcode, isPri
   return (
     <div
       className={`bg-white text-black font-mono ${
-        isPrintMode ? `${paper.widthClass} mx-auto` : 'w-full max-w-[210px] mx-auto'
-      } p-1.5 text-[9.5px] leading-[1.2] border ${
-        isSticker ? 'border-black' : 'border-dashed border-black'
-      } ${isPrintMode && paperSize !== 'a4' ? 'thermal-tag-break' : ''}`}
+        isPrintMode ? `${paper.widthClass} mx-auto` : 'w-full max-w-[215px] mx-auto'
+      } p-1 text-[10px] leading-[1.15] border ${
+        isSticker ? 'border-black thermal-tag-break' : 'border-dashed border-black'
+      }`}
     >
       {/* Top Row: Shop + Order ID + Tag Count */}
       <div className="flex items-center justify-between gap-1 border-b border-black pb-0.5">
-        <span className="font-black text-[9px] uppercase tracking-tight">
+        <span className="font-black text-[9.5px] uppercase tracking-tight">
           {SHOP_CONFIG.shortName}
         </span>
-        <span className="font-black text-[11px] tracking-wide">{order.orderId}</span>
-        <span className="font-black bg-black text-white px-1 py-0 text-[8.5px]">
+        <span className="font-black text-[12px] tracking-wide">{order.orderId}</span>
+        <span className="font-black bg-black text-white px-1 py-0 text-[9px]">
           {tag.globalIndex}/{tag.globalTotal}
         </span>
       </div>
 
       {/* Customer Name & Mobile */}
-      <div className="mt-0.5 font-bold text-[9px] truncate">
+      <div className="mt-0.5 font-bold text-[9.5px] truncate">
         {order.customerName} · {order.customerMobile}
       </div>
 
       {/* Garment & Service Box */}
       <div className="mt-0.5 border border-black px-1 py-0.5 bg-black/5">
-        <div className="font-black text-[9.5px] uppercase truncate">
+        <div className="font-black text-[10.5px] uppercase truncate">
           {tag.isGroupedLine
             ? `${tag.pieceTotal}x ${tag.itemName}`
             : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`}
         </div>
-        <div className="flex items-center justify-between text-[8.5px] font-bold">
+        <div className="flex items-center justify-between text-[9px] font-bold">
           <span className="truncate">{tag.serviceType.toUpperCase()}</span>
           <span className="shrink-0 ml-1">{tag.category}</span>
         </div>
       </div>
 
       {/* Order Date, Due Date & Paid/Due */}
-      <div className="flex items-center justify-between mt-0.5 text-[8.5px] font-bold">
+      <div className="flex items-center justify-between mt-0.5 text-[9px] font-bold">
         <span>In:{formatDate(order.receivedDate).slice(0, 6)}</span>
         <span>Due:{formatDate(order.expectedDeliveryDate).slice(0, 6)}</span>
         {showPayment && (
           <span>
             {Number(order.remainingPayment) > 0
-              ? `DUE ${formatCurrency(order.remainingPayment)}`
+              ? `DUE:${formatCurrency(order.remainingPayment)}`
               : 'PAID'}
           </span>
         )}
@@ -195,6 +195,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
   const [showBarcode, setShowBarcode] = useState(false);
   const [baudRate, setBaudRate] = useState('9600');
   const [tearDelay, setTearDelay] = useState(getSavedTearDelay);
+  const [bottomFeed, setBottomFeed] = useState('1');
   const [printingDirect, setPrintingDirect] = useState(false);
   const [printProgress, setPrintProgress] = useState(null);
   const printControllerRef = useRef({ aborted: false, skipCurrentWait: false });
@@ -287,6 +288,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
         baudRate: Number(baudRate) || 9600,
         forceSelectPort,
         delaySeconds: Number(tearDelay) || 0,
+        feedLines: Number(bottomFeed) || 0,
         showPayment,
         lineWidth,
         controller: printControllerRef.current,
@@ -318,6 +320,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
       const lineWidth = paperSize === '80mm' ? 42 : 32;
       const result = await printTagsSequentiallyViaBle(order, selectedTags, {
         delaySeconds: Number(tearDelay) || 0,
+        feedLines: Number(bottomFeed) || 0,
         showPayment,
         lineWidth,
         controller: printControllerRef.current,
@@ -551,6 +554,19 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
                         <option value="5">5 sec</option>
                         <option value="15">15 sec</option>
                         <option value="0">No Pause (0s)</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] text-slate-500">Bottom Space:</span>
+                      <select
+                        value={bottomFeed}
+                        disabled={printingDirect}
+                        onChange={(e) => setBottomFeed(e.target.value)}
+                        className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold"
+                      >
+                        <option value="0">Zero (0 lines)</option>
+                        <option value="1">Compact (1 line)</option>
+                        <option value="2">Tear Gap (2 lines)</option>
                       </select>
                     </div>
                     <div className="flex items-center gap-1">
