@@ -337,3 +337,94 @@ export async function printTagsSequentiallyViaBle(
 
   return { printedCount, cancelled: Boolean(controller?.aborted) };
 }
+
+export function buildMiniReceiptEscPos(order, { mode = 'invoice', lineWidth = 32 } = {}) {
+  const chunks = [];
+  const push = (...bytes) => chunks.push(...bytes);
+  const text = (s) => chunks.push(...encodeAscii(s));
+  const sep = `${'-'.repeat(lineWidth)}\n`;
+
+  push(ESC, 0x40);
+  push(ESC, 0x61, 0x01); // Center
+  push(ESC, 0x45, 0x01);
+  text(`${SHOP_CONFIG.name}\n`);
+  push(ESC, 0x45, 0x00);
+  text(`${SHOP_CONFIG.city} | ${mode === 'challan' ? 'ORDER CHALLAN' : 'MINI INVOICE'}\n`);
+  push(ESC, 0x61, 0x00); // Left
+  text(sep);
+
+  push(ESC, 0x45, 0x01);
+  text(twoColLine(`Order: ${order.orderId}`, order.status, lineWidth));
+  push(ESC, 0x45, 0x00);
+  text(`Cust: ${order.customerName}\n`);
+  text(`Mob : ${order.customerMobile}\n`);
+  text(twoColLine(`In: ${formatDate(order.receivedDate)}`, `Due: ${formatDate(order.expectedDeliveryDate)}`, lineWidth));
+  text(sep);
+
+  for (const item of order.items || []) {
+    const title = `${item.quantity}x ${item.name}`;
+    const right = mode === 'challan' ? item.status : `Rs.${Math.round(item.totalPrice)}`;
+    text(twoColLine(title, right, lineWidth));
+    text(`   ${item.serviceType}\n`);
+  }
+
+  text(sep);
+  if (mode !== 'challan') {
+    text(twoColLine('Subtotal', `Rs.${Math.round(order.subtotal || 0)}`, lineWidth));
+    if (order.discount > 0) {
+      text(twoColLine('Discount', `-Rs.${Math.round(order.discount)}`, lineWidth));
+    }
+    push(ESC, 0x45, 0x01);
+    text(twoColLine('Grand Total', `Rs.${Math.round(order.totalBill || 0)}`, lineWidth));
+    push(ESC, 0x45, 0x00);
+    text(twoColLine('Paid', `Rs.${Math.round(order.advancePayment || 0)}`, lineWidth));
+    push(ESC, 0x45, 0x01);
+    text(twoColLine('Balance Due', `Rs.${Math.round(order.remainingPayment || 0)}`, lineWidth));
+    push(ESC, 0x45, 0x00);
+    text(sep);
+  } else {
+    const totalQty = (order.items || []).reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+    push(ESC, 0x45, 0x01);
+    text(twoColLine('Total Pieces', String(totalQty), lineWidth));
+    push(ESC, 0x45, 0x00);
+    text(sep);
+  }
+
+  push(ESC, 0x61, 0x01);
+  text('Thank you for choosing Xpress Hisar!\n');
+  push(ESC, 0x64, 3);
+  push(GS, 0x56, 0x42, 0x00);
+  return new Uint8Array(chunks);
+}
+
+export async function printRawBytesViaSerial(bytes, { baudRate = 9600, forceSelectPort = false } = {}) {
+  if (!isWebSerialSupported()) {
+    throw new Error('Web Serial is not supported in this browser. Use Google Chrome or Microsoft Edge.');
+  }
+
+  let port = forceSelectPort ? null : rememberedSerialPort;
+  if (!port && !forceSelectPort) {
+    const existing = await navigator.serial.getPorts();
+    if (existing.length === 1) port = existing[0];
+  }
+  if (!port) {
+    port = await navigator.serial.requestPort();
+  }
+  rememberedSerialPort = port;
+
+  if (!port.readable && !port.writable) {
+    await port.open({ baudRate: Number(baudRate) || 9600 });
+  }
+  const writer = port.writable.getWriter();
+  try {
+    const chunkSize = 256;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      await writer.write(bytes.slice(offset, offset + chunkSize));
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  } finally {
+    writer.releaseLock();
+    await new Promise((r) => setTimeout(r, 450));
+    await port.close().catch(() => {});
+  }
+}
