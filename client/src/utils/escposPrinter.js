@@ -25,67 +25,80 @@ function twoColLine(left, right, width = 32) {
   return `${l}${' '.repeat(spaces)}${r}\n`;
 }
 
-export function buildMatchboxTagsEscPos(order, tags, { showPayment = true, lineWidth = 32 } = {}) {
+export function buildSingleTagEscPos(
+  order,
+  tag,
+  { showPayment = true, lineWidth = 32, feedLines = 3 } = {}
+) {
   const chunks = [];
   const push = (...bytes) => chunks.push(...bytes);
   const text = (s) => chunks.push(...encodeAscii(s));
 
-  // Initialize printer
+  // Initialize & set compact line spacing
   push(ESC, 0x40);
+  push(ESC, 0x61, 0x00);
+  push(ESC, 0x33, 24);
 
-  for (let idx = 0; idx < tags.length; idx += 1) {
-    const tag = tags[idx];
+  // Line 1: Shop + Order ID + Tag counter (Bold)
+  push(ESC, 0x45, 0x01);
+  text(
+    twoColLine(
+      `${SHOP_CONFIG.shortName} ${order.orderId}`,
+      `TAG ${tag.globalIndex}/${tag.globalTotal}`,
+      lineWidth
+    )
+  );
+  push(ESC, 0x45, 0x00);
 
-    // Align left, compact line spacing
-    push(ESC, 0x61, 0x00);
-    push(ESC, 0x33, 24); // Tighter line spacing (~3mm/line) so tag stays matchbox height
+  // Line 2: Customer Name & Mobile
+  text(`${String(order.customerName || '').slice(0, 18)} | ${order.customerMobile || ''}\n`);
 
-    // Line 1: Shop + Order ID + Tag counter (Bold)
-    push(ESC, 0x45, 0x01); // Bold ON
-    text(twoColLine(`${SHOP_CONFIG.shortName} ${order.orderId}`, `TAG ${tag.globalIndex}/${tag.globalTotal}`, lineWidth));
-    push(ESC, 0x45, 0x00); // Bold OFF
+  // Line 3: Garment Name + Piece index (Bold)
+  const garmentTitle = tag.isGroupedLine
+    ? `${tag.pieceTotal}x ${tag.itemName}`
+    : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`;
+  push(ESC, 0x45, 0x01);
+  text(`${garmentTitle.slice(0, lineWidth)}\n`);
+  push(ESC, 0x45, 0x00);
 
-    // Line 2: Customer Name & Mobile
-    text(`${String(order.customerName || '').slice(0, 18)} | ${order.customerMobile || ''}\n`);
+  // Line 4: Service Type + Category
+  text(twoColLine(tag.serviceType.toUpperCase(), tag.category, lineWidth));
 
-    // Line 3: Garment Name + Piece index (Bold + slightly taller)
-    const garmentTitle = tag.isGroupedLine
-      ? `${tag.pieceTotal}x ${tag.itemName}`
-      : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`;
-    push(ESC, 0x45, 0x01);
-    text(`${garmentTitle.slice(0, lineWidth)}\n`);
-    push(ESC, 0x45, 0x00);
+  // Line 5: Dates & Payment
+  const inDate = formatDate(order.receivedDate).slice(0, 6);
+  const dueDate = formatDate(order.expectedDeliveryDate).slice(0, 6);
+  const payText = showPayment
+    ? Number(order.remainingPayment) > 0
+      ? `DUE Rs.${Math.round(order.remainingPayment)}`
+      : 'PAID'
+    : '';
+  text(twoColLine(`In:${inDate} Due:${dueDate}`, payText, lineWidth));
 
-    // Line 4: Service Type + Category
-    text(twoColLine(tag.serviceType.toUpperCase(), tag.category, lineWidth));
-
-    // Line 5: Dates & Payment
-    const inDate = formatDate(order.receivedDate).slice(0, 6);
-    const dueDate = formatDate(order.expectedDeliveryDate).slice(0, 6);
-    const payText = showPayment
-      ? Number(order.remainingPayment) > 0
-        ? `DUE Rs.${Math.round(order.remainingPayment)}`
-        : 'PAID'
-      : '';
-    text(twoColLine(`In:${inDate} Due:${dueDate}`, payText, lineWidth));
-
-    // Optional short care note
-    const note = tag.notes || order.specialInstructions;
-    if (note) {
-      text(`* ${String(note).slice(0, lineWidth - 2)}\n`);
-    }
-
-    // Cut / Tear separator
-    text(`${'-'.repeat(lineWidth)}\n`);
-    // Small feed so next tag starts cleanly
-    push(ESC, 0x64, idx === tags.length - 1 ? 3 : 1);
+  // Optional short care note
+  const note = tag.notes || order.specialInstructions;
+  if (note) {
+    text(`* ${String(note).slice(0, lineWidth - 2)}\n`);
   }
 
-  // Reset line spacing & partial cut if supported
+  // Cut / Tear line + feed enough to clear tear blade cleanly
+  text(`${'-'.repeat(lineWidth)}\n`);
+  push(ESC, 0x64, Math.max(1, feedLines));
   push(ESC, 0x32);
   push(GS, 0x56, 0x42, 0x00);
 
   return new Uint8Array(chunks);
+}
+
+export function buildMatchboxTagsEscPos(order, tags, options = {}) {
+  const parts = tags.map((tag) => buildSingleTagEscPos(order, tag, options));
+  const totalLen = parts.reduce((sum, arr) => sum + arr.length, 0);
+  const merged = new Uint8Array(totalLen);
+  let offset = 0;
+  for (const part of parts) {
+    merged.set(part, offset);
+    offset += part.length;
+  }
+  return merged;
 }
 
 let rememberedSerialPort = null;
@@ -98,9 +111,44 @@ export function isWebBluetoothSupported() {
   return typeof navigator !== 'undefined' && 'bluetooth' in navigator;
 }
 
-export async function printEscPosViaWebSerial(bytes, { baudRate = 9600, forceSelectPort = false } = {}) {
+async function waitWithSkipAndAbort(delaySeconds, { onTick, controller }) {
+  const totalMs = Math.max(0, Number(delaySeconds) || 0) * 1000;
+  if (totalMs <= 0) return;
+
+  const start = Date.now();
+  while (true) {
+    if (controller?.aborted || controller?.skipCurrentWait) {
+      if (controller) controller.skipCurrentWait = false;
+      return;
+    }
+    const elapsed = Date.now() - start;
+    const remainingMs = totalMs - elapsed;
+    if (remainingMs <= 0) return;
+
+    const secondsLeft = Math.ceil(remainingMs / 1000);
+    if (onTick) onTick(secondsLeft);
+
+    await new Promise((r) => setTimeout(r, Math.min(250, remainingMs)));
+  }
+}
+
+export async function printTagsSequentiallyViaSerial(
+  order,
+  tags,
+  {
+    baudRate = 9600,
+    forceSelectPort = false,
+    delaySeconds = 10,
+    showPayment = true,
+    lineWidth = 32,
+    onProgress,
+    controller,
+  } = {}
+) {
   if (!isWebSerialSupported()) {
-    throw new Error('Web Serial is not supported in this browser. Please use Google Chrome or Microsoft Edge on desktop.');
+    throw new Error(
+      'Web Serial is not supported in this browser. Please use Google Chrome or Microsoft Edge on desktop.'
+    );
   }
 
   let port = forceSelectPort ? null : rememberedSerialPort;
@@ -123,19 +171,62 @@ export async function printEscPosViaWebSerial(bytes, { baudRate = 9600, forceSel
   }
 
   const writer = port.writable.getWriter();
+  let printedCount = 0;
+
   try {
-    const chunkSize = 256;
-    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-      const slice = bytes.slice(offset, offset + chunkSize);
-      await writer.write(slice);
-      await new Promise((r) => setTimeout(r, 25));
+    for (let i = 0; i < tags.length; i += 1) {
+      if (controller?.aborted) break;
+
+      const tag = tags[i];
+      if (onProgress) {
+        onProgress({
+          phase: 'printing',
+          currentIndex: i + 1,
+          total: tags.length,
+          tag,
+          secondsLeft: 0,
+        });
+      }
+
+      const bytes = buildSingleTagEscPos(order, tag, {
+        showPayment,
+        lineWidth,
+        feedLines: delaySeconds > 0 ? 3 : i === tags.length - 1 ? 3 : 2,
+      });
+
+      const chunkSize = 256;
+      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        const slice = bytes.slice(offset, offset + chunkSize);
+        await writer.write(slice);
+        await new Promise((r) => setTimeout(r, 25));
+      }
+
+      printedCount += 1;
+
+      if (i < tags.length - 1 && delaySeconds > 0 && !controller?.aborted) {
+        await waitWithSkipAndAbort(delaySeconds, {
+          controller,
+          onTick: (secondsLeft) => {
+            if (onProgress) {
+              onProgress({
+                phase: 'waiting',
+                currentIndex: i + 1,
+                total: tags.length,
+                tag,
+                secondsLeft,
+              });
+            }
+          },
+        });
+      }
     }
   } finally {
     writer.releaseLock();
-    // Wait briefly so Bluetooth RFCOMM buffer drains before closing
     await new Promise((r) => setTimeout(r, 450));
     await port.close().catch(() => {});
   }
+
+  return { printedCount, cancelled: Boolean(controller?.aborted) };
 }
 
 const BLE_PRINTER_SERVICES = [
@@ -146,7 +237,17 @@ const BLE_PRINTER_SERVICES = [
   '49535343-fe7d-4ae5-8fa9-9fafd205e455',
 ];
 
-export async function printEscPosViaWebBluetooth(bytes) {
+export async function printTagsSequentiallyViaBle(
+  order,
+  tags,
+  {
+    delaySeconds = 10,
+    showPayment = true,
+    lineWidth = 32,
+    onProgress,
+    controller,
+  } = {}
+) {
   if (!isWebBluetoothSupported()) {
     throw new Error('Web Bluetooth is not supported in this browser.');
   }
@@ -157,6 +258,8 @@ export async function printEscPosViaWebBluetooth(bytes) {
   });
 
   const server = await device.gatt.connect();
+  let printedCount = 0;
+
   try {
     let writeChar = null;
     const services = await server.getPrimaryServices();
@@ -172,21 +275,65 @@ export async function printEscPosViaWebBluetooth(bytes) {
     }
 
     if (!writeChar) {
-      throw new Error('No writable GATT print characteristic found on this Bluetooth printer. Use Bluetooth Serial (COM Port) instead.');
+      throw new Error(
+        'No writable GATT print characteristic found on this Bluetooth printer. Use Print Bluetooth/COM instead.'
+      );
     }
 
-    const chunkSize = 100;
-    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-      const slice = bytes.slice(offset, offset + chunkSize);
-      if (writeChar.properties.writeWithoutResponse) {
-        await writeChar.writeValueWithoutResponse(slice);
-      } else {
-        await writeChar.writeValue(slice);
+    for (let i = 0; i < tags.length; i += 1) {
+      if (controller?.aborted) break;
+
+      const tag = tags[i];
+      if (onProgress) {
+        onProgress({
+          phase: 'printing',
+          currentIndex: i + 1,
+          total: tags.length,
+          tag,
+          secondsLeft: 0,
+        });
       }
-      await new Promise((r) => setTimeout(r, 25));
+
+      const bytes = buildSingleTagEscPos(order, tag, {
+        showPayment,
+        lineWidth,
+        feedLines: delaySeconds > 0 ? 3 : i === tags.length - 1 ? 3 : 2,
+      });
+
+      const chunkSize = 100;
+      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        const slice = bytes.slice(offset, offset + chunkSize);
+        if (writeChar.properties.writeWithoutResponse) {
+          await writeChar.writeValueWithoutResponse(slice);
+        } else {
+          await writeChar.writeValue(slice);
+        }
+        await new Promise((r) => setTimeout(r, 25));
+      }
+
+      printedCount += 1;
+
+      if (i < tags.length - 1 && delaySeconds > 0 && !controller?.aborted) {
+        await waitWithSkipAndAbort(delaySeconds, {
+          controller,
+          onTick: (secondsLeft) => {
+            if (onProgress) {
+              onProgress({
+                phase: 'waiting',
+                currentIndex: i + 1,
+                total: tags.length,
+                tag,
+                secondsLeft,
+              });
+            }
+          },
+        });
+      }
     }
   } finally {
     await new Promise((r) => setTimeout(r, 300));
     device.gatt.disconnect();
   }
+
+  return { printedCount, cancelled: Boolean(controller?.aborted) };
 }

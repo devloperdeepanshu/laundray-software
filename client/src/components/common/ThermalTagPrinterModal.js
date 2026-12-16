@@ -1,16 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, Tag, CheckSquare, Square, Layers, Bluetooth, Usb } from 'lucide-react';
+import { Printer, Tag, CheckSquare, Square, Layers, Bluetooth, Usb, FastForward, Square as StopIcon, Timer } from 'lucide-react';
 import Modal from './Modal';
 import { SHOP_CONFIG } from '../../config/shopConfig';
 import { formatCurrency, formatDate } from '../../config/constants';
 import { useToast } from '../../context/ToastContext';
 import {
-  buildMatchboxTagsEscPos,
   isWebBluetoothSupported,
   isWebSerialSupported,
-  printEscPosViaWebBluetooth,
-  printEscPosViaWebSerial,
+  printTagsSequentiallyViaBle,
+  printTagsSequentiallyViaSerial,
 } from '../../utils/escposPrinter';
 
 const PAPER_SIZES = [
@@ -21,6 +20,7 @@ const PAPER_SIZES = [
 ];
 
 const PAPER_STORAGE_KEY = 'xpress_thermal_paper_size_v2';
+const DELAY_STORAGE_KEY = 'xpress_thermal_tear_delay_sec';
 
 function getSavedPaperSize() {
   try {
@@ -30,6 +30,16 @@ function getSavedPaperSize() {
     // Ignore storage issues
   }
   return 'matchbox58';
+}
+
+function getSavedTearDelay() {
+  try {
+    const saved = window.localStorage.getItem(DELAY_STORAGE_KEY);
+    if (saved !== null && !Number.isNaN(Number(saved))) return String(Number(saved));
+  } catch (e) {
+    // Ignore storage issues
+  }
+  return '10';
 }
 
 function buildTagList(order, perPiece = true) {
@@ -184,7 +194,10 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
   const [showPayment, setShowPayment] = useState(true);
   const [showBarcode, setShowBarcode] = useState(false);
   const [baudRate, setBaudRate] = useState('9600');
+  const [tearDelay, setTearDelay] = useState(getSavedTearDelay);
   const [printingDirect, setPrintingDirect] = useState(false);
+  const [printProgress, setPrintProgress] = useState(null);
+  const printControllerRef = useRef({ aborted: false, skipCurrentWait: false });
   const [selectedKeys, setSelectedKeys] = useState([]);
   const [portalTarget, setPortalTarget] = useState(null);
 
@@ -212,6 +225,21 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
       // Ignore storage errors
     }
   };
+
+  const handleDelayChange = (sec) => {
+    setTearDelay(sec);
+    try {
+      window.localStorage.setItem(DELAY_STORAGE_KEY, sec);
+    } catch (e) {
+      // Ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen && printControllerRef.current) {
+      printControllerRef.current.aborted = true;
+    }
+  }, [isOpen]);
 
   const toggleTag = (key) => {
     setSelectedKeys((prev) =>
@@ -250,18 +278,25 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
 
   const handleDirectSerialPrint = async (forceSelectPort = false) => {
     if (!selectedTags.length) return;
+    printControllerRef.current = { aborted: false, skipCurrentWait: false };
     setPrintingDirect(true);
+    setPrintProgress({ phase: 'printing', currentIndex: 1, total: selectedTags.length, secondsLeft: 0 });
     try {
       const lineWidth = paperSize === '80mm' ? 42 : 32;
-      const bytes = buildMatchboxTagsEscPos(order, selectedTags, {
-        showPayment,
-        lineWidth,
-      });
-      await printEscPosViaWebSerial(bytes, {
+      const result = await printTagsSequentiallyViaSerial(order, selectedTags, {
         baudRate: Number(baudRate) || 9600,
         forceSelectPort,
+        delaySeconds: Number(tearDelay) || 0,
+        showPayment,
+        lineWidth,
+        controller: printControllerRef.current,
+        onProgress: (info) => setPrintProgress(info),
       });
-      showToast(`Printed ${selectedTags.length} tag(s) to Thermal Printer!`);
+      if (result.cancelled) {
+        showToast(`Stopped after printing ${result.printedCount} tag(s).`, 'info');
+      } else {
+        showToast(`Printed all ${result.printedCount} tag(s) to Thermal Printer!`);
+      }
     } catch (err) {
       if (err.name === 'NotFoundError') {
         showToast('Printer port selection cancelled.', 'info');
@@ -270,20 +305,29 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
       }
     } finally {
       setPrintingDirect(false);
+      setPrintProgress(null);
     }
   };
 
   const handleDirectBlePrint = async () => {
     if (!selectedTags.length) return;
+    printControllerRef.current = { aborted: false, skipCurrentWait: false };
     setPrintingDirect(true);
+    setPrintProgress({ phase: 'printing', currentIndex: 1, total: selectedTags.length, secondsLeft: 0 });
     try {
       const lineWidth = paperSize === '80mm' ? 42 : 32;
-      const bytes = buildMatchboxTagsEscPos(order, selectedTags, {
+      const result = await printTagsSequentiallyViaBle(order, selectedTags, {
+        delaySeconds: Number(tearDelay) || 0,
         showPayment,
         lineWidth,
+        controller: printControllerRef.current,
+        onProgress: (info) => setPrintProgress(info),
       });
-      await printEscPosViaWebBluetooth(bytes);
-      showToast(`Sent ${selectedTags.length} tag(s) via Bluetooth BLE!`);
+      if (result.cancelled) {
+        showToast(`Stopped after printing ${result.printedCount} tag(s).`, 'info');
+      } else {
+        showToast(`Sent all ${result.printedCount} tag(s) via Bluetooth BLE!`);
+      }
     } catch (err) {
       if (err.name === 'NotFoundError') {
         showToast('Bluetooth printer selection cancelled.', 'info');
@@ -292,6 +336,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
       }
     } finally {
       setPrintingDirect(false);
+      setPrintProgress(null);
     }
   };
 
@@ -436,23 +481,90 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
 
           {/* Action Footer */}
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+            {/* Live Sequential Tear Countdown Banner */}
+            {printingDirect && printProgress && (
+              <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-amber-900 dark:text-amber-200">
+                    <Timer className="w-4 h-4 text-amber-600 animate-pulse shrink-0" />
+                    <span>
+                      {printProgress.phase === 'waiting'
+                        ? `Tag ${printProgress.currentIndex}/${printProgress.total} printed — Tear tag now! Next in ${printProgress.secondsLeft}s...`
+                        : `Printing Tag ${printProgress.currentIndex} of ${printProgress.total}...`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {printProgress.phase === 'waiting' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          printControllerRef.current.skipCurrentWait = true;
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+                      >
+                        <FastForward className="w-3.5 h-3.5" />
+                        Print Next Now
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        printControllerRef.current.aborted = true;
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold"
+                    >
+                      <StopIcon className="w-3 h-3" />
+                      Stop
+                    </button>
+                  </div>
+                </div>
+                <div className="h-1.5 rounded-full bg-amber-200 dark:bg-amber-900 overflow-hidden">
+                  <div
+                    style={{
+                      width: `${Math.round(
+                        (printProgress.currentIndex / Math.max(1, printProgress.total)) * 100
+                      )}%`,
+                    }}
+                    className="h-full bg-emerald-600 transition-all duration-300"
+                  />
+                </div>
+              </div>
+            )}
+
             {isWebSerialSupported() && (
               <div className="p-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="text-[11px] text-slate-700 dark:text-slate-200">
                   <strong className="text-[#0F2557] dark:text-sky-300">
                     Direct Bluetooth / EZO Thermal Printer:
                   </strong>{' '}
-                  Click below and pick your printer&apos;s COM port (e.g. <code>COM14</code>).
-                  <div className="mt-1 flex items-center gap-2">
-                    <span className="text-[10px] text-slate-500">Baud:</span>
-                    <select
-                      value={baudRate}
-                      onChange={(e) => setBaudRate(e.target.value)}
-                      className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold"
-                    >
-                      <option value="9600">9600 (Default)</option>
-                      <option value="115200">115200</option>
-                    </select>
+                  Pick your printer&apos;s COM port (e.g. <code>COM14</code>).
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] text-slate-500">Tear Pause:</span>
+                      <select
+                        value={tearDelay}
+                        disabled={printingDirect}
+                        onChange={(e) => handleDelayChange(e.target.value)}
+                        className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold"
+                      >
+                        <option value="10">10 sec (Default)</option>
+                        <option value="5">5 sec</option>
+                        <option value="15">15 sec</option>
+                        <option value="0">No Pause (0s)</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] text-slate-500">Baud:</span>
+                      <select
+                        value={baudRate}
+                        disabled={printingDirect}
+                        onChange={(e) => setBaudRate(e.target.value)}
+                        className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold"
+                      >
+                        <option value="9600">9600</option>
+                        <option value="115200">115200</option>
+                      </select>
+                    </div>
                     <button
                       type="button"
                       disabled={printingDirect}
