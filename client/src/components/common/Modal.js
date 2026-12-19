@@ -1,16 +1,24 @@
-import React, { useEffect } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 
-export default function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = 'max-w-lg' }) {
+const BACKDROP_TRANSITION = { duration: 0.15, ease: 'easeOut' };
+const PANEL_TRANSITION = { duration: 0.2, ease: [0.16, 1, 0.3, 1] };
+
+function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = 'max-w-lg' }) {
+  // Keep latest onClose in a ref so the key listener is attached once per open,
+  // not re-attached on every parent render (inline onClose changes identity each time).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   return (
     <AnimatePresence>
@@ -20,15 +28,17 @@ export default function Modal({ isOpen, onClose, title, subtitle, children, maxW
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-slate-950/55 backdrop-blur-sm"
+            transition={BACKDROP_TRANSITION}
+            onClick={() => onCloseRef.current()}
+            className="fixed inset-0 bg-slate-950/70"
           />
           <motion.div
-            initial={{ opacity: 0, y: 36, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 24, scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            className={`relative z-10 w-full ${maxWidth} bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90dvh] flex flex-col safe-pb`}
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={PANEL_TRANSITION}
+            style={{ willChange: 'transform, opacity' }}
+            className={`relative z-10 w-full ${maxWidth} bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-lg max-h-[90dvh] flex flex-col safe-pb`}
           >
             <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-100 dark:border-slate-800">
               <div>
@@ -39,7 +49,7 @@ export default function Modal({ isOpen, onClose, title, subtitle, children, maxW
               </div>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => onCloseRef.current()}
                 className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors"
                 aria-label="Close modal"
               >
@@ -53,3 +63,5 @@ export default function Modal({ isOpen, onClose, title, subtitle, children, maxW
     </AnimatePresence>
   );
 }
+
+export default memo(Modal);

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, Tag, CheckSquare, Square, Layers, Bluetooth, Usb, FastForward, Square as StopIcon, Timer } from 'lucide-react';
 import Modal from './Modal';
@@ -116,7 +116,7 @@ function BarcodeStrip({ value }) {
   );
 }
 
-function ThermalTagCard({ order, tag, paperSize, showPayment, showBarcode, isPrintMode = false }) {
+const ThermalTagCard = memo(function ThermalTagCard({ order, tag, paperSize, showPayment, showBarcode, isPrintMode = false }) {
   const paper = PAPER_SIZES.find((p) => p.id === paperSize) || PAPER_SIZES[0];
   const isSticker = paperSize === 'sticker50x38';
 
@@ -185,7 +185,7 @@ function ThermalTagCard({ order, tag, paperSize, showPayment, showBarcode, isPri
       )}
     </div>
   );
-}
+});
 
 export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
   const { showToast } = useToast();
@@ -242,13 +242,17 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
     }
   }, [isOpen]);
 
-  const toggleTag = (key) => {
+  const toggleTag = useCallback((key) => {
     setSelectedKeys((prev) =>
       prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
     );
-  };
+  }, []);
 
-  const selectedTags = tags.filter((t) => selectedKeys.includes(t.key));
+  const selectedSet = useMemo(() => new Set(selectedKeys), [selectedKeys]);
+  const selectedTags = useMemo(
+    () => tags.filter((t) => selectedSet.has(t.key)),
+    [tags, selectedSet]
+  );
 
   const handlePrint = () => {
     if (!selectedTags.length) return;
@@ -449,7 +453,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
           {/* Tag Previews Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[46vh] overflow-y-auto p-1">
             {tags.map((tag) => {
-              const selected = selectedKeys.includes(tag.key);
+              const selected = selectedSet.has(tag.key);
               return (
                 <div
                   key={tag.key}
