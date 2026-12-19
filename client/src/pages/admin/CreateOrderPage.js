@@ -260,6 +260,33 @@ export default function CreateOrderPage() {
     (sum, i) => sum + (i.unit === 'kg' ? 0 : Number(i.quantity) || 1),
     0
   );
+  // Cart rows grouped into one slot per service (Wash & Iron, Dry Cleaning, ...)
+  const groupedCartRows = useMemo(() => {
+    const order = ORDER_SERVICES.map((x) => x.id);
+    const rank = (svc) => (order.indexOf(svc) === -1 ? order.length : order.indexOf(svc));
+    const sorted = [...items].sort((a, b) => rank(a.serviceType) - rank(b.serviceType));
+    const stats = {};
+    sorted.forEach((i) => {
+      const g = (stats[i.serviceType] = stats[i.serviceType] || { pcs: 0, kg: 0, total: 0 });
+      if (i.unit === 'kg') g.kg += Number(i.quantity) || 0;
+      else g.pcs += Number(i.quantity) || 0;
+      g.total += (Number(i.quantity) || 0) * (Number(i.pricePerItem) || 0);
+    });
+    const seen = new Set();
+    return sorted.map((item) => {
+      let header = null;
+      if (!seen.has(item.serviceType)) {
+        seen.add(item.serviceType);
+        const g = stats[item.serviceType];
+        header = {
+          service: item.serviceType,
+          total: g.total,
+          summary: [g.pcs ? `${g.pcs} pcs` : '', g.kg ? `${g.kg} kg` : ''].filter(Boolean).join(' + '),
+        };
+      }
+      return { item, header };
+    });
+  }, [items]);
   const totalKg = items.reduce((sum, i) => sum + (i.unit === 'kg' ? Number(i.quantity) || 0 : 0), 0);
   const subtotal = items.reduce(
     (sum, item) => sum + (Number(item.quantity) || 1) * (Number(item.pricePerItem) || 0),
@@ -708,7 +735,20 @@ export default function CreateOrderPage() {
             ) : (
               <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
                 <AnimatePresence>
-                  {items.map((item) => (
+                  {groupedCartRows.flatMap(({ item, header }) => [
+                    header ? (
+                      <div
+                        key={`hdr-${header.service}`}
+                        className="flex items-center justify-between gap-2 pt-1 first:pt-0 px-1"
+                      >
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide text-[#0F2557] dark:text-sky-300">
+                          {header.service}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {header.summary} · {formatCurrency(header.total)}
+                        </span>
+                      </div>
+                    ) : null,
                     <motion.div
                       key={item.id}
                       initial={{ opacity: 0, y: 6 }}
@@ -785,8 +825,8 @@ export default function CreateOrderPage() {
                           {formatCurrency(item.quantity * item.pricePerItem)}
                         </div>
                       </div>
-                    </motion.div>
-                  ))}
+                    </motion.div>,
+                  ])}
                 </AnimatePresence>
               </div>
             )}
