@@ -61,3 +61,60 @@ export const VISUAL_CATALOG_ITEMS = [
   { id: 'kg-wash-iron', group: 'steam_kg', category: 'Laundry (Per Kg)', name: 'Wash & Iron (Per Kg)', serviceType: 'Wash & Iron', pricePerItem: 90, tag: 'Per Kg' },
   { id: 'kg-wash-steam', group: 'steam_kg', category: 'Laundry (Per Kg)', name: 'Wash & Steam Iron (Kg)', serviceType: 'Wash & Steam Iron', pricePerItem: 120, tag: 'Per Kg' },
 ];
+
+// ---------------------------------------------------------------------------
+// Service-first ordering: pick a SERVICE first, then the garments for it.
+// `kg: true` services can be billed either per kg or per piece.
+// ---------------------------------------------------------------------------
+export const ORDER_SERVICES = [
+  { id: 'Dry Cleaning', label: 'Dry Cleaning', groups: ['mens', 'womens', 'household'], kg: false },
+  { id: 'Wash & Iron', label: 'Wash & Iron', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 90 },
+  { id: 'Wash & Fold', label: 'Wash & Fold', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 60 },
+  { id: 'Wash & Steam Iron', label: 'Wash & Steam Iron', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 120 },
+  { id: 'Steam Iron', label: 'Steam Iron', groups: ['mens', 'womens'], kg: false },
+  { id: 'Stiffner (Chark)', label: 'Stiffner (Chark)', groups: ['mens', 'womens'], kg: false },
+  { id: 'Wet Cleaning', label: 'Wet Cleaning', groups: ['mens', 'womens', 'household'], kg: false },
+  { id: 'Shoe / Bag Care', label: 'Shoe / Bag Care', groups: ['shoes_bags'], kg: false },
+  { id: 'Express 24h', label: 'Express 24h', groups: ['mens', 'womens', 'household'], kg: false },
+];
+
+export const KG_CATEGORY = 'Laundry (Per Kg)';
+
+const SERVICE_SUFFIX_RE = /\s*\((Dryclean|Wash & Iron|Steam Iron|Steam)\)/i;
+
+// Keep the catalog's existing per-item rate. Only services that were already
+// priced differently (steam iron, chark, wash & fold, express) use their own rate.
+function existingRate(entry, service, priceFor) {
+  if (entry.serviceType === service) return entry.pricePerItem;
+  if (service === 'Steam Iron' || service === 'Stiffner (Chark)' || service === 'Wash & Fold') {
+    return priceFor(entry.category, service);
+  }
+  if (service === 'Express 24h') return Math.round(entry.pricePerItem * 1.5);
+  return entry.pricePerItem;
+}
+
+/**
+ * Garments available under a service. `priceFor(category, service)` supplies
+ * the per-piece rate. In kg mode garments are only counted (price 0) because
+ * the weight line carries the bill.
+ */
+export function getServiceGarments(service, priceFor, { kgMode = false } = {}) {
+  const def = ORDER_SERVICES.find((s) => s.id === service);
+  if (!def) return [];
+  const seen = new Set();
+  const out = [];
+  VISUAL_CATALOG_ITEMS.forEach((entry) => {
+    if (!def.groups.includes(entry.group) || entry.category === KG_CATEGORY) return;
+    const name = entry.name.replace(SERVICE_SUFFIX_RE, '');
+    if (seen.has(name)) return;
+    seen.add(name);
+    out.push({
+      id: `${entry.id}|${service}${kgMode ? '|kg' : ''}`,
+      category: entry.category,
+      name,
+      serviceType: service,
+      pricePerItem: kgMode ? 0 : existingRate(entry, service, priceFor),
+    });
+  });
+  return out;
+}
