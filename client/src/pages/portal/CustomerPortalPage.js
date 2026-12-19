@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { portalApi } from '../../services/api';
 import { getSocket } from '../../services/socket';
+import { ORDER_SERVICES, KG_CATEGORY } from '../../config/garmentCatalog';
 import { useTheme } from '../../context/ThemeContext';
 import { SHOP_CONFIG } from '../../config/shopConfig';
 import {
@@ -180,6 +181,27 @@ export default function CustomerPortalPage() {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const isKgItem = (i) => i.category === KG_CATEGORY;
+  const orderItems = activeOrder?.items || [];
+  const totalPcs = orderItems.reduce((n, i) => n + (isKgItem(i) ? 0 : Number(i.quantity) || 0), 0);
+  const totalKg = orderItems.reduce((n, i) => n + (isKgItem(i) ? Number(i.quantity) || 0 : 0), 0);
+  const portalGroups = (() => {
+    const order = ORDER_SERVICES.map((x) => x.id);
+    const rank = (svc) => (order.indexOf(svc) === -1 ? order.length : order.indexOf(svc));
+    const map = new Map();
+    orderItems.forEach((i) => {
+      if (!map.has(i.serviceType)) map.set(i.serviceType, []);
+      map.get(i.serviceType).push(i);
+    });
+    return [...map.entries()]
+      .sort((a, b) => rank(a[0]) - rank(b[0]))
+      .map(([service, items]) => {
+        const pcs = items.reduce((n, i) => n + (isKgItem(i) ? 0 : Number(i.quantity) || 0), 0);
+        const kg = items.reduce((n, i) => n + (isKgItem(i) ? Number(i.quantity) || 0 : 0), 0);
+        const total = items.reduce((n, i) => n + (Number(i.totalPrice) || 0), 0);
+        return { service, items, pcs, kg, total };
+      });
+  })();
   const totalItems = activeOrder?.items?.length || 0;
   const readyItems = (activeOrder?.items || []).filter(
     (i) => i.status === 'Ready' || i.status === 'Delivered'
@@ -500,8 +522,30 @@ export default function CustomerPortalPage() {
                 </p>
               </div>
 
-              <div className="space-y-3">
-                {(activeOrder.items || []).map((item) => {
+              <div className="flex flex-wrap gap-2 text-xs font-extrabold">
+                <span className="px-3 py-1.5 rounded-xl bg-[#0F2557] text-white">
+                  Total: {[totalPcs ? `${totalPcs} pcs` : '', totalKg ? `${totalKg} kg` : ''].filter(Boolean).join(' + ') || '0 items'}
+                </span>
+                <span className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                  {portalGroups.length} {portalGroups.length === 1 ? 'service' : 'services'}
+                </span>
+              </div>
+
+              <div className="space-y-5">
+                {portalGroups.map((group) => (
+                  <div key={group.service} className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 px-1">
+                      <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-[#0F2557] dark:text-sky-300">
+                        {group.service}
+                      </h3>
+                      <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        {[group.pcs ? `${group.pcs} pcs` : '', group.kg ? `${group.kg} kg` : '']
+                          .filter(Boolean)
+                          .join(' + ')}{' '}
+                        · {formatCurrency(group.total)}
+                      </span>
+                    </div>
+                {group.items.map((item) => {
                   const stageIdx = ITEM_STATUSES.indexOf(item.status);
                   const pct =
                     stageIdx >= 0
@@ -519,7 +563,7 @@ export default function CustomerPortalPage() {
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
-                                {item.quantity}x {item.name}
+                                {isKgItem(item) ? `${item.quantity} kg` : `${item.quantity}x`} {item.name}
                               </h3>
                               <StatusBadge status={item.status} size="xs" />
                             </div>
@@ -533,7 +577,7 @@ export default function CustomerPortalPage() {
                             {formatCurrency(item.totalPrice)}
                           </div>
                           <div className="text-[11px] text-slate-400">
-                            {formatCurrency(item.pricePerItem)}/pc
+                            {formatCurrency(item.pricePerItem)}/{isKgItem(item) ? 'kg' : 'pc'}
                           </div>
                         </div>
                       </div>
@@ -569,6 +613,8 @@ export default function CustomerPortalPage() {
                     </div>
                   );
                 })}
+                  </div>
+                ))}
               </div>
             </div>
 
