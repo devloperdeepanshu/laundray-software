@@ -2,8 +2,10 @@ export const CATALOG_GROUPS = [
   { id: 'all', label: 'All Items' },
   { id: 'mens', label: "Men's Wear" },
   { id: 'womens', label: "Women's Wear" },
+  { id: 'kids', label: 'Kids' },
   { id: 'household', label: 'Household' },
   { id: 'shoes_bags', label: 'Shoes & Bags' },
+  { id: 'other', label: 'Other' },
   { id: 'steam_kg', label: 'Steam & Per Kg' },
 ];
 

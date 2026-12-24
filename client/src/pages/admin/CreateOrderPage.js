@@ -13,11 +13,9 @@ import {
   Sparkles,
   Check,
   Zap,
-  SlidersHorizontal,
 } from 'lucide-react';
-import { customersApi, ordersApi } from '../../services/api';
+import { customersApi, ordersApi, garmentsApi } from '../../services/api';
 import {
-  CLOTHING_CATEGORIES,
   SERVICE_TYPES,
   PAYMENT_METHODS,
   getSuggestedPrice,
@@ -25,6 +23,7 @@ import {
 } from '../../config/constants';
 import { ORDER_SERVICES, CATALOG_GROUPS, KG_CATEGORY, getServiceGarments } from '../../config/garmentCatalog';
 import GarmentVisual from '../../components/common/GarmentVisual';
+import AddGarmentPriceModal from '../../components/common/AddGarmentPriceModal';
 import Modal from '../../components/common/Modal';
 import { useToast } from '../../context/ToastContext';
 
@@ -60,14 +59,9 @@ export default function CreateOrderPage() {
   const [kgDraft, setKgDraft] = useState(null);
   const [activeGroup, setActiveGroup] = useState('all');
   const [itemSearch, setItemSearch] = useState('');
-  const [customModalOpen, setCustomModalOpen] = useState(false);
-  const [customDraft, setCustomDraft] = useState({
-    category: 'Shirt',
-    name: '',
-    serviceType: 'Dry Cleaning',
-    quantity: 1,
-    pricePerItem: 100,
-  });
+  // Items saved by the shop in the database
+  const [savedGarments, setSavedGarments] = useState([]);
+  const [priceModalOpen, setPriceModalOpen] = useState(false);
 
   // Cart items (starts empty or user taps items to add effortlessly)
   const [items, setItems] = useState([]);
@@ -106,6 +100,13 @@ export default function CreateOrderPage() {
     }
   }, [searchParams]);
 
+  useEffect(() => {
+    garmentsApi
+      .list()
+      .then((res) => setSavedGarments(res.garments || []))
+      .catch(() => showToast('Could not load your saved items.', 'error'));
+  }, [showToast]);
+
   // Search existing customers
   useEffect(() => {
     if (customerMode !== 'existing') return undefined;
@@ -120,14 +121,46 @@ export default function CreateOrderPage() {
 
   const serviceDef = ORDER_SERVICES.find((x) => x.id === activeService) || ORDER_SERVICES[0];
 
+  // Built-in garments plus saved ones; a saved item replaces a built-in of the same name
+  const serviceGarments = useMemo(() => {
+    const saved = savedGarments
+      .filter((g) => g.serviceType === activeService)
+      .map((g) => ({
+        id: `db-${g._id}`,
+        group: g.group,
+        category: g.unit === 'kg' ? KG_CATEGORY : 'Other',
+        name: g.name,
+        serviceType: g.serviceType,
+        pricePerItem: g.price,
+        unit: g.unit,
+      }));
+    const names = new Set(saved.map((g) => g.name.toLowerCase()));
+    const builtIn = serviceDef.kg
+      ? []
+      : getServiceGarments(activeService, getSuggestedPrice).filter(
+          (g) => !names.has(g.name.toLowerCase())
+        );
+    return [...saved, ...builtIn];
+  }, [activeService, serviceDef.kg, savedGarments]);
+
   const filteredCatalog = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
-    return getServiceGarments(activeService, getSuggestedPrice).filter(
+    return serviceGarments.filter(
       (entry) =>
         (activeGroup === 'all' || entry.group === activeGroup) &&
         (!q || entry.name.toLowerCase().includes(q) || entry.category.toLowerCase().includes(q))
     );
-  }, [activeService, activeGroup, itemSearch]);
+  }, [serviceGarments, activeGroup, itemSearch]);
+
+  const handleGarmentsSaved = (saved) => {
+    const ids = new Set(saved.map((g) => g._id));
+    setSavedGarments((prev) => [...saved, ...prev.filter((g) => !ids.has(g._id))]);
+    setPriceModalOpen(false);
+    // Jump to the new item so it can be tapped straight away
+    setActiveService(saved[0].serviceType);
+    setActiveGroup('all');
+    setItemSearch(saved.length === 1 ? saved[0].name : '');
+  };
 
   // Every garment that can be counted inside a weight line
   const breakdownGarments = useMemo(
@@ -142,16 +175,17 @@ export default function CreateOrderPage() {
   };
 
   // Pass a cart row to edit it, or nothing to add a new weight line
-  const openKgModal = (row) => {
+  const openKgModal = (row, entry) => {
     setKgDraft(
       row
         ? {
             id: row.id,
             weight: row.quantity,
+            name: row.name,
             rate: row.pricePerItem,
             counts: Object.fromEntries((row.breakdown || []).map((b) => [b.name, b.qty])),
           }
-        : { id: null, weight: '', rate: serviceDef.kgRate, counts: {} }
+        : { id: null, name: entry?.name, weight: '', rate: entry?.pricePerItem ?? serviceDef.kgRate, counts: {} }
     );
   };
 
@@ -183,7 +217,7 @@ export default function CreateOrderPage() {
             {
               ...makeCartRow({
                 category: KG_CATEGORY,
-                name: `${activeService} (Per Kg)`,
+                name: kgDraft.name || `${activeService} (Per Kg)`,
                 serviceType: activeService,
                 pricePerItem: data.pricePerItem,
               }),
@@ -201,6 +235,10 @@ export default function CreateOrderPage() {
       .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
 
   const handleAddCatalogItem = (entry) => {
+    if (entry.unit === 'kg') {
+      openKgModal(null, entry);
+      return;
+    }
     setItems((prev) => {
       const existingIdx = prev.findIndex(
         (i) => i.catalogId === entry.id && i.serviceType === entry.serviceType
@@ -263,28 +301,6 @@ export default function CreateOrderPage() {
         return updated;
       })
     );
-  };
-
-  const handleAddCustomItem = (e) => {
-    e.preventDefault();
-    setItems((prev) => [
-      ...prev,
-      makeCartRow({
-        category: customDraft.category,
-        name: customDraft.name.trim() || customDraft.category,
-        serviceType: customDraft.serviceType,
-        quantity: Math.max(1, Number(customDraft.quantity) || 1),
-        pricePerItem: Math.max(0, Number(customDraft.pricePerItem) || 0),
-      }),
-    ]);
-    setCustomModalOpen(false);
-    setCustomDraft({
-      category: 'Shirt',
-      name: '',
-      serviceType: 'Dry Cleaning',
-      quantity: 1,
-      pricePerItem: 100,
-    });
   };
 
   const selectTurnaround = (days) => {
@@ -565,11 +581,11 @@ export default function CreateOrderPage() {
             </div>
             <button
               type="button"
-              onClick={() => setCustomModalOpen(true)}
+              onClick={() => setPriceModalOpen(true)}
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 text-xs font-bold text-slate-700 dark:text-slate-200 self-start"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              Custom Item
+              <Plus className="w-3.5 h-3.5" />
+              Add Item
             </button>
           </div>
 
@@ -617,7 +633,7 @@ export default function CreateOrderPage() {
             </button>
           ) : (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              {CATALOG_GROUPS.filter((g) => g.id === 'all' || (serviceDef.groups.length > 1 && serviceDef.groups.includes(g.id))).map((g) => (
+              {CATALOG_GROUPS.filter((g) => g.id === 'all' || serviceGarments.some((x) => x.group === g.id)).map((g) => (
                 <button
                   key={g.id}
                   type="button"
@@ -634,8 +650,18 @@ export default function CreateOrderPage() {
             </div>
           )}
 
+          {filteredCatalog.length === 0 && itemSearch.trim() && (
+            <button
+              type="button"
+              onClick={() => setPriceModalOpen(true)}
+              className="w-full py-4 rounded-2xl border border-dashed border-blue-400 text-xs font-bold text-blue-600 dark:text-sky-400"
+            >
+              "{itemSearch.trim()}" not found · Add it
+            </button>
+          )}
+
           {/* Garment Photo/Illustration Cards Grid */}
-          <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[540px] overflow-y-auto pr-1 ${serviceDef.kg ? 'hidden' : ''}`}>
+          <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[540px] overflow-y-auto pr-1`}>
             {filteredCatalog.map((entry) => {
               const qty = getCatalogQty(entry.id);
               return (
@@ -662,7 +688,7 @@ export default function CreateOrderPage() {
                       {entry.name}
                     </div>
                     <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                      {entry.serviceType}
+                      {entry.unit === 'kg' ? 'Per kg' : entry.serviceType}
                     </div>
                   </div>
 
@@ -1105,118 +1131,14 @@ export default function CreateOrderPage() {
         )}
       </Modal>
 
-      {/* Add Custom Item Modal */}
-      <Modal
-        isOpen={customModalOpen}
-        onClose={() => setCustomModalOpen(false)}
-        title="Add Custom Garment"
-        subtitle="Add any special item with custom name or price"
-      >
-        <form onSubmit={handleAddCustomItem} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                Category
-              </label>
-              <select
-                value={customDraft.category}
-                onChange={(e) =>
-                  setCustomDraft((d) => ({
-                    ...d,
-                    category: e.target.value,
-                    pricePerItem: getSuggestedPrice(e.target.value, d.serviceType),
-                  }))
-                }
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
-              >
-                {CLOTHING_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                Service
-              </label>
-              <select
-                value={customDraft.serviceType}
-                onChange={(e) =>
-                  setCustomDraft((d) => ({
-                    ...d,
-                    serviceType: e.target.value,
-                    pricePerItem: getSuggestedPrice(d.category, e.target.value),
-                  }))
-                }
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
-              >
-                {SERVICE_TYPES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-              Item Name
-            </label>
-            <input
-              type="text"
-              value={customDraft.name}
-              onChange={(e) => setCustomDraft((d) => ({ ...d, name: e.target.value }))}
-              placeholder="e.g. Designer Sherwani / Cushion Cover"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                Quantity
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={customDraft.quantity}
-                onChange={(e) => setCustomDraft((d) => ({ ...d, quantity: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                Price per Item (₹)
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={customDraft.pricePerItem}
-                onChange={(e) => setCustomDraft((d) => ({ ...d, pricePerItem: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setCustomModalOpen(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold"
-            >
-              Add to Order
-            </button>
-          </div>
-        </form>
-      </Modal>
+      {priceModalOpen && (
+        <AddGarmentPriceModal
+          defaultService={activeService}
+          defaultName={filteredCatalog.length === 0 ? itemSearch.trim() : ''}
+          onClose={() => setPriceModalOpen(false)}
+          onSaved={handleGarmentsSaved}
+        />
+      )}
     </>
   );
 }

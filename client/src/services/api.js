@@ -112,6 +112,11 @@ export const ordersApi = {
     api.post(`/orders/${orderId}/notify-whatsapp`, payload).then((r) => r.data),
 };
 
+export const garmentsApi = {
+  list: () => api.get('/garments').then((r) => r.data),
+  bulkSave: (items) => api.post('/garments/bulk', { items }).then((r) => r.data),
+};
+
 export const settingsApi = {
   get: () => api.get('/settings').then((r) => r.data),
   update: (payload) => api.put('/settings', payload).then((r) => r.data),
