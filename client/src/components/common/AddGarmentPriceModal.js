@@ -5,7 +5,7 @@ import { garmentsApi } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 
 const INPUT =
-  'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold';
+  'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold';
 
 const emptyRow = (serviceType, initial = {}) => ({
   key: Math.random().toString(36).slice(2),
@@ -107,13 +107,13 @@ export default function AddGarmentPriceModal({
           ))}
         </datalist>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setRows((p) => [...p, emptyRow(defaultService)])} className="px-3 py-2 rounded-full border border-blue-600 text-blue-600 text-xs font-bold inline-flex items-center gap-1">
+          <button type="button" onClick={() => setRows((p) => [...p, emptyRow(defaultService)])} className="px-3 py-2 rounded-full border border-blue-600 text-blue-600 text-sm font-bold inline-flex items-center gap-1">
             <Plus className="w-3.5 h-3.5" /> Add row
           </button>
-          <button type="submit" disabled={saving || !rows.length} className="px-4 py-2 rounded-full bg-blue-600 text-white text-xs font-bold disabled:opacity-50">
+          <button type="submit" disabled={saving || !rows.length} className="px-4 py-2 rounded-full bg-blue-600 text-white text-sm font-bold disabled:opacity-50">
             {saving ? 'Saving...' : 'Bulk Save'}
           </button>
-          <button type="button" onClick={() => fileRef.current.click()} className="px-3 py-2 rounded-full border border-blue-600 text-blue-600 text-xs font-bold inline-flex items-center gap-1">
+          <button type="button" onClick={() => fileRef.current.click()} className="px-3 py-2 rounded-full border border-blue-600 text-blue-600 text-sm font-bold inline-flex items-center gap-1">
             <FileUp className="w-3.5 h-3.5" /> Bulk Import Prices (CSV)
           </button>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={handleImport} className="hidden" />

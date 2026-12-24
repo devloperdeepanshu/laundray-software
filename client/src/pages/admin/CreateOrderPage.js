@@ -22,10 +22,10 @@ async function compressPhoto(file) {
 
 const PANEL = 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl';
 const FIELD =
-  'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white';
-const LABEL = 'block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1';
+  'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white';
+const LABEL = 'block text-[13px] font-bold text-slate-500 dark:text-slate-400 mb-1';
 const chip = (active) =>
-  `px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border ${
+  `px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap border ${
     active
       ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
       : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
@@ -403,7 +403,7 @@ export default function CreateOrderPage() {
             {selectedCustomer ? (
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/40">
                 <User className="w-4 h-4 text-blue-600 shrink-0" />
-                <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
                   {selectedCustomer.name} · {selectedCustomer.mobile}
                 </span>
                 <button type="button" onClick={() => setSelectedCustomer(null)} aria-label="Change customer" className="ml-auto text-slate-500">
@@ -436,7 +436,7 @@ export default function CreateOrderPage() {
                           setSelectedCustomer(c);
                           setCustQuery('');
                         }}
-                        className="w-full text-left px-3 py-2 text-xs hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white"
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white"
                       >
                         <b>{c.name}</b> · {c.mobile}
                       </button>
@@ -463,7 +463,7 @@ export default function CreateOrderPage() {
               ))}
             </div>
             {bagGiven && (
-              <label className="mt-2 flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+              <label className="mt-2 flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-300">
                 Bag Count
                 <input type="number" min="1" value={bagCount} onChange={(e) => setBagCount(e.target.value)} className={`${FIELD} !w-20`} />
               </label>
@@ -491,7 +491,7 @@ export default function CreateOrderPage() {
           <div className="lg:col-span-7 space-y-3 min-w-0">
             <section className={`${PANEL} p-3 space-y-2`}>
               <div className="flex items-center gap-2 overflow-x-auto">
-                <span className="w-16 shrink-0 text-xs font-bold text-slate-500">Category</span>
+                <span className="w-20 shrink-0 text-sm font-bold text-slate-500">Category</span>
                 {groups.map((g) => (
                   <button key={g.id} type="button" onClick={() => setActiveGroup(g.id)} className={chip(activeGroup === g.id)}>
                     {g.label}
@@ -499,7 +499,7 @@ export default function CreateOrderPage() {
                 ))}
               </div>
               <div className="flex items-center gap-2 overflow-x-auto">
-                <span className="w-16 shrink-0 text-xs font-bold text-slate-500">Service</span>
+                <span className="w-20 shrink-0 text-sm font-bold text-slate-500">Service</span>
                 {[{ id: 'all', label: 'All' }, ...services].map((srv) => (
                   <button key={srv.id} type="button" onClick={() => setActiveService(srv.id)} className={chip(activeService === srv.id)}>
                     {srv.label}
@@ -510,7 +510,7 @@ export default function CreateOrderPage() {
 
             <section className={`${PANEL} p-3 space-y-3`}>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-500 hidden sm:block">Garments</span>
+                <span className="text-sm font-bold text-slate-500 hidden sm:block">Garments</span>
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input value={itemSearch} onChange={(e) => setItemSearch(e.target.value)} placeholder="Search garment..." className={`${FIELD} !pl-9`} />
@@ -521,14 +521,14 @@ export default function CreateOrderPage() {
               </div>
 
               {filteredCatalog.length === 0 ? (
-                <div className="py-10 text-center text-xs font-bold text-slate-500">
+                <div className="py-10 text-center text-sm font-bold text-slate-500">
                   No Data Found
                   <button type="button" onClick={() => setPriceDraft({ name: itemSearch.trim() })} className="block mx-auto mt-2 text-blue-600">
                     + Add this item
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-5 gap-2 max-h-[480px] overflow-y-auto">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 gap-2 max-h-[480px] overflow-y-auto">
                   {filteredCatalog.map((entry) => {
                     const isKg = entry.unit === 'kg';
                     const qty = getCatalogQty(entry.id);
@@ -554,30 +554,30 @@ export default function CreateOrderPage() {
                           }
                           className="absolute top-1 right-1 p-1 text-slate-400 hover:text-blue-600"
                         >
-                          <Pencil className="w-3 h-3" />
+                          <Pencil className="w-4 h-4" />
                         </button>
                         <GarmentVisual category={entry.category} size="sm" />
-                        <div className="text-[11px] font-extrabold uppercase leading-tight line-clamp-2 text-slate-900 dark:text-white">
+                        <div className="text-[13px] font-extrabold uppercase leading-tight line-clamp-2 text-slate-900 dark:text-white">
                           {entry.name}
                         </div>
-                        <div className="text-[10px] text-slate-500 truncate w-full">{entry.serviceType}</div>
-                        <div className="text-xs font-extrabold text-blue-700 dark:text-sky-300">₹{entry.pricePerItem}</div>
+                        <div className="text-xs text-slate-500 truncate w-full">{entry.serviceType}</div>
+                        <div className="text-sm font-extrabold text-blue-700 dark:text-sky-300">₹{entry.pricePerItem}</div>
                         {isKg ? (
                           <button
                             type="button"
                             onClick={() => openKgModal(kgLine, entry)}
-                            className="mt-auto w-full py-1.5 rounded-lg bg-[#1D4ED8] text-white text-[11px] font-bold"
+                            className="mt-auto w-full py-1.5 rounded-lg bg-[#1D4ED8] text-white text-[13px] font-bold"
                           >
                             {kgLine ? 'Edit KG' : 'Add KG'}
                           </button>
                         ) : (
                           <div className="mt-auto flex items-center gap-2 text-slate-900 dark:text-white">
-                            <button type="button" disabled={!qty} onClick={() => removeCatalogItem(entry.id)} aria-label={`Remove ${entry.name}`} className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center disabled:opacity-40">
-                              <Minus className="w-3 h-3" />
+                            <button type="button" disabled={!qty} onClick={() => removeCatalogItem(entry.id)} aria-label={`Remove ${entry.name}`} className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center disabled:opacity-40">
+                              <Minus className="w-4 h-4" />
                             </button>
-                            <span className="w-5 text-xs font-extrabold">{qty}</span>
-                            <button type="button" onClick={() => addCatalogItem(entry)} aria-label={`Add ${entry.name}`} className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                              <Plus className="w-3 h-3" />
+                            <span className="w-5 text-sm font-extrabold">{qty}</span>
+                            <button type="button" onClick={() => addCatalogItem(entry)} aria-label={`Add ${entry.name}`} className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                              <Plus className="w-4 h-4" />
                             </button>
                           </div>
                         )}
@@ -592,36 +592,36 @@ export default function CreateOrderPage() {
           <div className="lg:col-span-5 space-y-3 min-w-0">
             <section className={`${PANEL} p-3`}>
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">Selected ({items.length})</h2>
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">Selected ({items.length})</h2>
                 {items.length > 0 && (
-                  <button type="button" onClick={() => setItems([])} className="text-xs font-bold text-blue-600">
+                  <button type="button" onClick={() => setItems([])} className="text-sm font-bold text-blue-600">
                     Clear All
                   </button>
                 )}
               </div>
               {items.length === 0 ? (
-                <p className="py-10 text-center text-xs font-semibold text-slate-400">No garments selected</p>
+                <p className="py-10 text-center text-sm font-bold text-slate-400">No garments selected</p>
               ) : (
                 <div className="mt-2 max-h-72 overflow-y-auto">
-                  <div className="grid grid-cols-[1fr_3rem_4rem_4rem_3.5rem] gap-1 text-[10px] font-bold uppercase text-slate-400 pb-1">
+                  <div className="grid grid-cols-[1fr_2.5rem_4rem_5rem_3.5rem] gap-1 text-xs font-bold uppercase text-slate-400 pb-1">
                     <span>Garment</span>
                     <span className="text-center">Qty</span>
                     <span className="text-right">Price</span>
                     <span className="text-right">Total</span>
                   </div>
                   {items.map((item) => (
-                    <div key={item.id} className="grid grid-cols-[1fr_3rem_4rem_4rem_3.5rem] gap-1 items-center py-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-900 dark:text-white">
+                    <div key={item.id} className="grid grid-cols-[1fr_2.5rem_4rem_5rem_3.5rem] gap-1 items-center py-2 border-t border-slate-100 dark:border-slate-800 text-sm text-slate-900 dark:text-white">
                       <div className="min-w-0">
                         <div className="font-bold truncate">
                           {item.name}
                           {item.notes ? ` (${item.notes})` : ''}
                         </div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-xs text-slate-500">
                           {item.serviceType}
                           {item.unit === 'kg' ? ` · ${item.quantity} kg` : ''}
                         </div>
                         {item.breakdown?.map((b) => (
-                          <span key={b.name} className="inline-block mr-1 px-1.5 rounded bg-blue-50 dark:bg-blue-950 text-[10px] font-semibold text-blue-700 dark:text-sky-300">
+                          <span key={b.name} className="inline-block mr-1 px-1.5 rounded bg-blue-50 dark:bg-blue-950 text-xs font-bold text-blue-700 dark:text-sky-300">
                             {b.name} × {b.qty}
                           </span>
                         ))}
@@ -643,7 +643,7 @@ export default function CreateOrderPage() {
                   ))}
                 </div>
               )}
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs font-bold text-slate-500">
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-sm font-bold text-slate-500">
                 Items: {totalPieces}
               </div>
             </section>
@@ -652,7 +652,7 @@ export default function CreateOrderPage() {
               <div className="grid grid-cols-4 gap-2">
                 <div>
                   <span className={LABEL}>Sub Total</span>
-                  <div className="py-2 text-sm font-extrabold text-slate-900 dark:text-white">{formatCurrency(subtotal)}</div>
+                  <div className="py-2 text-base font-extrabold text-slate-900 dark:text-white">{formatCurrency(subtotal)}</div>
                 </div>
                 <label className={LABEL}>
                   Charge
@@ -664,7 +664,7 @@ export default function CreateOrderPage() {
                 </label>
                 <div>
                   <span className={LABEL}>Grand Total</span>
-                  <div className="py-2 text-sm font-extrabold text-blue-700 dark:text-sky-300">{formatCurrency(totalBill)}</div>
+                  <div className="py-2 text-base font-extrabold text-blue-700 dark:text-sky-300">{formatCurrency(totalBill)}</div>
                 </div>
               </div>
 
@@ -699,12 +699,12 @@ export default function CreateOrderPage() {
                   <div key={src.slice(-40) + i} className="relative">
                     <img src={src} alt={`Order ${i + 1}`} className="w-14 h-14 object-cover rounded-lg" />
                     <button type="button" aria-label="Remove photo" onClick={() => setPhotos((prev) => prev.filter((_, x) => x !== i))} className="absolute -top-1 -right-1 bg-rose-500 text-white rounded-full p-0.5">
-                      <X className="w-3 h-3" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
                 ))}
                 {photos.length < 4 && (
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-blue-400 text-xs font-bold text-blue-600 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-blue-400 text-sm font-bold text-blue-600 cursor-pointer">
                     <Camera className="w-4 h-4" /> Order Photos
                     <input type="file" accept="image/*" multiple onChange={addPhotos} className="hidden" />
                   </label>
@@ -720,7 +720,7 @@ export default function CreateOrderPage() {
             type="button"
             onClick={handleBookOrder}
             disabled={submitting}
-            className="w-full py-3.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white text-sm font-extrabold shadow-lg flex items-center justify-center gap-2 disabled:opacity-60"
+            className="w-full py-3.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white text-base font-extrabold shadow-lg flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <Check className="w-4 h-4" />
             {submitting ? 'Booking...' : `Book Order · ${formatCurrency(totalBill)}`}
@@ -755,10 +755,10 @@ export default function CreateOrderPage() {
               </label>
             ))}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setCustomerDraft(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
+              <button type="button" onClick={() => setCustomerDraft(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold">
                 Cancel
               </button>
-              <button type="submit" disabled={savingCustomer} className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-60">
+              <button type="submit" disabled={savingCustomer} className="px-5 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold disabled:opacity-60">
                 Save
               </button>
             </div>
@@ -779,7 +779,7 @@ export default function CreateOrderPage() {
                 ['weight', 'Weight (kg)', '0.001'],
                 ['rate', 'Price per kg (₹)', 'any'],
               ].map(([field, label, step]) => (
-                <label key={field} className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <label key={field} className="block text-sm font-bold text-slate-600 dark:text-slate-300">
                   {label}
                   <input
                     type="number"
@@ -791,7 +791,7 @@ export default function CreateOrderPage() {
                       const { value } = e.target;
                       setKgDraft((d) => ({ ...d, [field]: value }));
                     }}
-                    className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold"
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base font-bold"
                   />
                 </label>
               ))}
@@ -808,15 +808,15 @@ export default function CreateOrderPage() {
                 className={`${FIELD} mt-1`}
               />
             </label>
-            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+            <label className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
               <input type="checkbox" checked={expressDelivery} onChange={(e) => toggleExpress(e.target.checked)} />
               Express delivery
             </label>
-            <button type="button" onClick={addBreakdownGarment} className="text-xs font-bold text-blue-600">
+            <button type="button" onClick={addBreakdownGarment} className="text-sm font-bold text-blue-600">
               + Add Garment
             </button>
 
-            <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+            <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
               Garment Breakdown (optional) · Total {Object.values(kgDraft.counts).reduce((a, b) => a + b, 0)}
             </div>
             {Object.entries(kgDraft.counts).some(([, qty]) => qty > 0) && (
@@ -824,7 +824,7 @@ export default function CreateOrderPage() {
                 {Object.entries(kgDraft.counts)
                   .filter(([, qty]) => qty > 0)
                   .map(([name, qty]) => (
-                    <span key={name} className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950 text-[11px] font-semibold text-blue-700 dark:text-sky-300">
+                    <span key={name} className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950 text-[13px] font-bold text-blue-700 dark:text-sky-300">
                       {name} × {qty}
                     </span>
                   ))}
@@ -845,14 +845,14 @@ export default function CreateOrderPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto">
               {breakdownNames.map((n) => ({ id: n, name: n })).map((g) => (
                 <div key={g.id} className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
-                  <div className="text-[11px] font-bold text-slate-900 dark:text-white truncate">{g.name}</div>
+                  <div className="text-[13px] font-bold text-slate-900 dark:text-white truncate">{g.name}</div>
                   <div className="flex items-center justify-between">
-                    <button type="button" onClick={() => changeKgCount(g.name, -1)} aria-label={`Remove ${g.name}`} className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                      <Minus className="w-3 h-3" />
+                    <button type="button" onClick={() => changeKgCount(g.name, -1)} aria-label={`Remove ${g.name}`} className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                      <Minus className="w-4 h-4" />
                     </button>
-                    <span className="text-xs font-extrabold text-slate-900 dark:text-white">{kgDraft.counts[g.name] || 0}</span>
-                    <button type="button" onClick={() => changeKgCount(g.name, 1)} aria-label={`Add ${g.name}`} className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                      <Plus className="w-3 h-3" />
+                    <span className="text-sm font-extrabold text-slate-900 dark:text-white">{kgDraft.counts[g.name] || 0}</span>
+                    <button type="button" onClick={() => changeKgCount(g.name, 1)} aria-label={`Add ${g.name}`} className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                      <Plus className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -860,10 +860,10 @@ export default function CreateOrderPage() {
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setKgDraft(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
+              <button type="button" onClick={() => setKgDraft(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold">
                 Cancel
               </button>
-              <button type="submit" className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">
+              <button type="submit" className="px-5 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold">
                 {kgDraft.id ? 'Update' : 'Add Garment'}
               </button>
             </div>
