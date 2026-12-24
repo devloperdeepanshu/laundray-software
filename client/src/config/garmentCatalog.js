@@ -110,6 +110,7 @@ export function getServiceGarments(service, priceFor, { kgMode = false } = {}) {
     seen.add(name);
     out.push({
       id: `${entry.id}|${service}${kgMode ? '|kg' : ''}`,
+      group: entry.group,
       category: entry.category,
       name,
       serviceType: service,

@@ -364,7 +364,7 @@ export function buildMiniReceiptEscPos(order, { mode = 'invoice', lineWidth = 32
   text(sep);
 
   for (const item of order.items || []) {
-    const title = `${item.quantity}x ${item.name}`;
+    const title = `${item.quantity}${item.unit === 'kg' ? 'kg' : 'x'} ${item.name}`;
     const right = mode === 'challan' ? item.status : `Rs.${Math.round(item.totalPrice)}`;
     text(twoColLine(title, right, lineWidth));
     text(`   ${item.serviceType}\n`);
@@ -376,6 +376,9 @@ export function buildMiniReceiptEscPos(order, { mode = 'invoice', lineWidth = 32
     if (order.discount > 0) {
       text(twoColLine('Discount', `-Rs.${Math.round(order.discount)}`, lineWidth));
     }
+    if (order.extraCharge > 0) {
+      text(twoColLine('Extra Charge', `Rs.${Math.round(order.extraCharge)}`, lineWidth));
+    }
     push(ESC, 0x45, 0x01);
     text(twoColLine('Grand Total', `Rs.${Math.round(order.totalBill || 0)}`, lineWidth));
     push(ESC, 0x45, 0x00);
@@ -385,7 +388,7 @@ export function buildMiniReceiptEscPos(order, { mode = 'invoice', lineWidth = 32
     push(ESC, 0x45, 0x00);
     text(sep);
   } else {
-    const totalQty = (order.items || []).reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+    const totalQty = (order.items || []).reduce((s, i) => s + (i.unit === 'kg' ? (i.breakdown || []).reduce((n, b) => n + b.qty, 0) || 1 : Number(i.quantity) || 1), 0);
     push(ESC, 0x45, 0x01);
     text(twoColLine('Total Pieces', String(totalQty), lineWidth));
     push(ESC, 0x45, 0x00);

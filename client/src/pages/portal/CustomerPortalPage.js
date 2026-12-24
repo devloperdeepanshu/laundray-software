@@ -633,6 +633,12 @@ export default function CustomerPortalPage() {
                     <span>Subtotal</span>
                     <span>{formatCurrency(activeOrder.subtotal)}</span>
                   </div>
+                  {activeOrder.extraCharge > 0 && (
+                    <div className="flex justify-between">
+                      <span>Extra Charge</span>
+                      <span>+ {formatCurrency(activeOrder.extraCharge)}</span>
+                    </div>
+                  )}
                   {activeOrder.discount > 0 && (
                     <div className="flex justify-between text-teal-600">
                       <span>Discount</span>

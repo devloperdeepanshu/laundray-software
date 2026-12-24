@@ -42,15 +42,21 @@ function getSavedTearDelay() {
   return '10';
 }
 
+// Weight lines store kg in quantity, so tags must use the garment count instead
+function pieceCount(item) {
+  if (item.unit !== 'kg') return Number(item.quantity) || 1;
+  return (item.breakdown || []).reduce((n, b) => n + b.qty, 0) || 1;
+}
+
 function buildTagList(order, perPiece = true) {
   if (!order?.items?.length) return [];
   const tags = [];
 
   if (perPiece) {
     let globalCounter = 0;
-    const totalPieces = order.items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
+    const totalPieces = order.items.reduce((sum, item) => sum + pieceCount(item), 0);
     for (const item of order.items) {
-      const qty = Math.max(1, Number(item.quantity) || 1);
+      const qty = pieceCount(item);
       for (let p = 1; p <= qty; p += 1) {
         globalCounter += 1;
         tags.push({
@@ -73,7 +79,7 @@ function buildTagList(order, perPiece = true) {
         globalIndex: idx + 1,
         globalTotal: order.items.length,
         pieceIndex: 1,
-        pieceTotal: Number(item.quantity) || 1,
+        pieceTotal: pieceCount(item),
         isGroupedLine: true,
         itemName: item.name,
         category: item.category,

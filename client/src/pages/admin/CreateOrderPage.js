@@ -23,7 +23,7 @@ import {
   getSuggestedPrice,
   formatCurrency,
 } from '../../config/constants';
-import { ORDER_SERVICES, KG_CATEGORY, getServiceGarments } from '../../config/garmentCatalog';
+import { ORDER_SERVICES, CATALOG_GROUPS, KG_CATEGORY, getServiceGarments } from '../../config/garmentCatalog';
 import GarmentVisual from '../../components/common/GarmentVisual';
 import Modal from '../../components/common/Modal';
 import { useToast } from '../../context/ToastContext';
@@ -56,8 +56,9 @@ export default function CreateOrderPage() {
 
   // Visual Catalog state
   const [activeService, setActiveService] = useState(ORDER_SERVICES[0].id);
-  const [kgWeight, setKgWeight] = useState(1);
-  const [kgRate, setKgRate] = useState('');
+  // Weight entry popup: null when closed
+  const [kgDraft, setKgDraft] = useState(null);
+  const [activeGroup, setActiveGroup] = useState('all');
   const [itemSearch, setItemSearch] = useState('');
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [customDraft, setCustomDraft] = useState({
@@ -82,6 +83,11 @@ export default function CreateOrderPage() {
   const [discount, setDiscount] = useState(0);
   const [advancePayment, setAdvancePayment] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState('Cash');
+  const [extraCharge, setExtraCharge] = useState(0);
+  const [pickupOrder, setPickupOrder] = useState(false);
+  const [homeDelivery, setHomeDelivery] = useState(false);
+  const [bagGiven, setBagGiven] = useState(false);
+  const [bagCount, setBagCount] = useState(1);
   const [submitting, setSubmitting] = useState(false);
 
   // Preload customer if ?customerId= passed
@@ -113,48 +119,80 @@ export default function CreateOrderPage() {
   }, [custQuery, customerMode]);
 
   const serviceDef = ORDER_SERVICES.find((x) => x.id === activeService) || ORDER_SERVICES[0];
-  // Washing services are always billed by weight: entering kg is compulsory.
-  const kgMode = !!serviceDef.kg;
 
   const filteredCatalog = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
-    return getServiceGarments(activeService, getSuggestedPrice, { kgMode }).filter(
+    return getServiceGarments(activeService, getSuggestedPrice).filter(
       (entry) =>
-        !q || entry.name.toLowerCase().includes(q) || entry.category.toLowerCase().includes(q)
+        (activeGroup === 'all' || entry.group === activeGroup) &&
+        (!q || entry.name.toLowerCase().includes(q) || entry.category.toLowerCase().includes(q))
     );
-  }, [activeService, kgMode, itemSearch]);
+  }, [activeService, activeGroup, itemSearch]);
+
+  // Every garment that can be counted inside a weight line
+  const breakdownGarments = useMemo(
+    () => (serviceDef.kg ? getServiceGarments(activeService, getSuggestedPrice) : []),
+    [activeService, serviceDef.kg]
+  );
 
   const handleSelectService = (id) => {
     setActiveService(id);
-    setKgRate('');
+    setActiveGroup('all');
+    setItemSearch('');
   };
 
-  const handleAddKgLine = () => {
-    const weight = Math.max(1, Number(kgWeight) || 1);
-    const rate = Math.max(0, Number(kgRate === '' ? serviceDef.kgRate : kgRate) || 0);
-    setItems((prev) => {
-      const idx = prev.findIndex(
-        (i) => i.unit === 'kg' && i.serviceType === activeService && Number(i.pricePerItem) === rate
-      );
-      if (idx >= 0) {
-        return prev.map((row, i) =>
-          i === idx ? { ...row, quantity: Number(row.quantity) + weight } : row
-        );
-      }
-      return [
-        ...prev,
-        {
-          ...makeCartRow({
-            category: KG_CATEGORY,
-            name: `${activeService} (Per Kg)`,
-            serviceType: activeService,
-            pricePerItem: rate,
-            quantity: weight,
-          }),
-          unit: 'kg',
-        },
-      ];
-    });
+  // Pass a cart row to edit it, or nothing to add a new weight line
+  const openKgModal = (row) => {
+    setKgDraft(
+      row
+        ? {
+            id: row.id,
+            weight: row.quantity,
+            rate: row.pricePerItem,
+            counts: Object.fromEntries((row.breakdown || []).map((b) => [b.name, b.qty])),
+          }
+        : { id: null, weight: '', rate: serviceDef.kgRate, counts: {} }
+    );
+  };
+
+  const changeKgCount = (name, delta) =>
+    setKgDraft((d) => ({
+      ...d,
+      counts: { ...d.counts, [name]: Math.max(0, (d.counts[name] || 0) + delta) },
+    }));
+
+  const handleSaveKgLine = (e) => {
+    e.preventDefault();
+    const weight = Number(kgDraft.weight);
+    if (!(weight >= 1)) {
+      showToast('Enter the weight (minimum 1 kg).', 'error');
+      return;
+    }
+    const data = {
+      quantity: weight,
+      pricePerItem: Math.max(0, Number(kgDraft.rate) || 0),
+      breakdown: Object.entries(kgDraft.counts)
+        .filter(([, qty]) => qty > 0)
+        .map(([name, qty]) => ({ name, qty })),
+    };
+    setItems((prev) =>
+      kgDraft.id
+        ? prev.map((row) => (row.id === kgDraft.id ? { ...row, ...data } : row))
+        : [
+            ...prev,
+            {
+              ...makeCartRow({
+                category: KG_CATEGORY,
+                name: `${activeService} (Per Kg)`,
+                serviceType: activeService,
+                pricePerItem: data.pricePerItem,
+              }),
+              ...data,
+              unit: 'kg',
+            },
+          ]
+    );
+    setKgDraft(null);
   };
 
   const getCatalogQty = (catalogId) =>
@@ -256,10 +294,11 @@ export default function CreateOrderPage() {
     );
   };
 
-  const totalPieces = items.reduce(
-    (sum, i) => sum + (i.unit === 'kg' ? 0 : Number(i.quantity) || 1),
-    0
-  );
+  const piecesIn = (i) =>
+    i.unit === 'kg'
+      ? (i.breakdown || []).reduce((n, b) => n + b.qty, 0)
+      : Number(i.quantity) || 0;
+  const totalPieces = items.reduce((sum, i) => sum + piecesIn(i), 0);
   // Cart rows grouped into one slot per service (Wash & Iron, Dry Cleaning, ...)
   const groupedCartRows = useMemo(() => {
     const order = ORDER_SERVICES.map((x) => x.id);
@@ -269,7 +308,7 @@ export default function CreateOrderPage() {
     sorted.forEach((i) => {
       const g = (stats[i.serviceType] = stats[i.serviceType] || { pcs: 0, kg: 0, total: 0 });
       if (i.unit === 'kg') g.kg += Number(i.quantity) || 0;
-      else g.pcs += Number(i.quantity) || 0;
+      g.pcs += piecesIn(i);
       g.total += (Number(i.quantity) || 0) * (Number(i.pricePerItem) || 0);
     });
     const seen = new Set();
@@ -293,7 +332,8 @@ export default function CreateOrderPage() {
     0
   );
   const cleanDiscount = Math.max(0, Math.min(subtotal, Number(discount) || 0));
-  const totalBill = Math.max(0, subtotal - cleanDiscount);
+  const cleanCharge = Math.max(0, Number(extraCharge) || 0);
+  const totalBill = Math.max(0, subtotal - cleanDiscount + cleanCharge);
   const cleanAdvance = Math.max(0, Math.min(totalBill, Number(advancePayment) || 0));
   const remainingPayment = Math.max(0, totalBill - cleanAdvance);
 
@@ -308,17 +348,6 @@ export default function CreateOrderPage() {
       showToast('Please enter the new customer name and mobile number.', 'error');
       return;
     }
-    const missingKg = ORDER_SERVICES.find(
-      (srv) =>
-        srv.kg &&
-        items.some((i) => i.serviceType === srv.id) &&
-        !items.some((i) => i.unit === 'kg' && i.serviceType === srv.id)
-    );
-    if (missingKg) {
-      showToast(`Enter the weight (kg) for ${missingKg.label}.`, 'error');
-      return;
-    }
-
     if (items.length === 0) {
       showToast('Please tap at least one garment item to add to the order.', 'error');
       return;
@@ -337,7 +366,13 @@ export default function CreateOrderPage() {
         discount: cleanDiscount,
         advancePayment: cleanAdvance,
         paymentMethod,
-        items: items.map(({ category, name, quantity, serviceType, pricePerItem, status, notes }) => ({
+        extraCharge: cleanCharge,
+        pickupOrder,
+        homeDelivery,
+        bagCount: bagGiven ? Math.max(1, Number(bagCount) || 1) : 0,
+        items: items.map(({ category, name, quantity, serviceType, pricePerItem, status, notes, unit, breakdown }) => ({
+          unit,
+          breakdown,
           category,
           name,
           quantity: Number(quantity) || 1,
@@ -568,72 +603,39 @@ export default function CreateOrderPage() {
             ))}
           </div>
 
-          {/* Step B: washing services are billed per kg (weight is compulsory) */}
-          {serviceDef.kg && (
-            <div className="space-y-3">
-              {kgMode && (
-                <div className="p-3 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 flex flex-wrap items-end gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">Weight (kg)</label>
-                    <div className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setKgWeight((w) => Math.max(1, (Number(w) || 1) - 0.5))}
-                        className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
-                        aria-label="Decrease kg"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <input
-                        type="number"
-                        min="1"
-                        step="0.5"
-                        value={kgWeight}
-                        onChange={(e) => setKgWeight(e.target.value)}
-                        className="w-14 text-center text-sm font-extrabold bg-transparent focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setKgWeight((w) => (Number(w) || 0) + 0.5)}
-                        className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
-                        aria-label="Increase kg"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">Rate ₹/kg</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={kgRate === '' ? serviceDef.kgRate : kgRate}
-                      onChange={(e) => setKgRate(e.target.value)}
-                      className="w-20 px-2 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAddKgLine}
-                    className="px-4 py-2.5 rounded-xl bg-[#0F2557] dark:bg-blue-600 text-white text-xs font-bold inline-flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add {Number(kgWeight) || 1} kg · ₹
-                    {Math.round(
-                      (Number(kgWeight) || 1) *
-                        (Number(kgRate === '' ? serviceDef.kgRate : kgRate) || 0)
-                    )}
-                  </button>
-                  <p className="w-full text-[11px] text-slate-500 dark:text-slate-400">
-                    Weight is required for this service. Garments tapped below are only counted — the bill is by weight.
-                  </p>
-                </div>
-              )}
+          {serviceDef.kg ? (
+            <button
+              type="button"
+              onClick={() => openKgModal()}
+              className="w-full p-5 rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/60 dark:bg-blue-950/20 flex items-center justify-between gap-3 text-left"
+            >
+              <div>
+                <div className="text-sm font-extrabold text-slate-900 dark:text-white">Clothes · {serviceDef.label}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">₹{serviceDef.kgRate} per kg · garment count optional</div>
+              </div>
+              <span className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shrink-0">Add KG</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {CATALOG_GROUPS.filter((g) => g.id === 'all' || (serviceDef.groups.length > 1 && serviceDef.groups.includes(g.id))).map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setActiveGroup(g.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${
+                    activeGroup === g.id
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
             </div>
           )}
 
           {/* Garment Photo/Illustration Cards Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[540px] overflow-y-auto pr-1">
+          <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[540px] overflow-y-auto pr-1 ${serviceDef.kg ? 'hidden' : ''}`}>
             {filteredCatalog.map((entry) => {
               const qty = getCatalogQty(entry.id);
               return (
@@ -651,7 +653,7 @@ export default function CreateOrderPage() {
                   <div className="flex items-start justify-between gap-2">
                     <GarmentVisual category={entry.category} size="md" />
                     <span className="text-xs font-extrabold text-[#0F2557] dark:text-sky-300 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-lg border border-slate-200/80 dark:border-slate-700">
-                      {kgMode ? 'incl.' : `₹${entry.pricePerItem}`}
+                      ₹{entry.pricePerItem}
                     </span>
                   </div>
 
@@ -660,7 +662,7 @@ export default function CreateOrderPage() {
                       {entry.name}
                     </div>
                     <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                      {kgMode ? 'Counted in kg' : entry.serviceType}
+                      {entry.serviceType}
                     </div>
                   </div>
 
@@ -763,6 +765,16 @@ export default function CreateOrderPage() {
                             <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
                               {item.name}
                             </div>
+                            {item.unit === 'kg' ? (
+                              <button
+                                type="button"
+                                onClick={() => { setActiveService(item.serviceType); openKgModal(item); }}
+                                className="mt-0.5 text-[11px] font-bold text-blue-600 dark:text-sky-400 text-left"
+                              >
+                                Edit KG
+                                {item.breakdown?.length ? ` · ${item.breakdown.map((b) => `${b.name} × ${b.qty}`).join(', ')}` : ''}
+                              </button>
+                            ) : (
                             <select
                               value={item.serviceType}
                               onChange={(e) => handleCartField(item.id, 'serviceType', e.target.value)}
@@ -774,6 +786,7 @@ export default function CreateOrderPage() {
                                 </option>
                               ))}
                             </select>
+                            )}
                           </div>
                         </div>
 
@@ -880,6 +893,42 @@ export default function CreateOrderPage() {
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              {[
+                ['Pickup Order', pickupOrder, setPickupOrder],
+                ['Home Delivery', homeDelivery, setHomeDelivery],
+                ['Bag Given', bagGiven, setBagGiven],
+              ].map(([label, checked, set]) => (
+                <label key={label} className="inline-flex items-center gap-1.5">
+                  <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} />
+                  {label}
+                </label>
+              ))}
+              {bagGiven && (
+                <label className="inline-flex items-center gap-1.5">
+                  Bags
+                  <input
+                    type="number"
+                    min="1"
+                    value={bagCount}
+                    onChange={(e) => setBagCount(e.target.value)}
+                    className="w-14 px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  />
+                </label>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Extra Charge (₹)</label>
+              <input
+                type="number"
+                min="0"
+                value={extraCharge}
+                onChange={(e) => setExtraCharge(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+              />
+            </div>
+
             {/* Payment Quick Inputs */}
             <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
               <div>
@@ -906,6 +955,13 @@ export default function CreateOrderPage() {
                     className="text-[10px] font-extrabold text-teal-600 hover:underline"
                   >
                     Full Paid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdvancePayment(0)}
+                    className="text-[10px] font-extrabold text-amber-600 hover:underline"
+                  >
+                    Pay Later
                   </button>
                 </div>
                 <input
@@ -948,6 +1004,12 @@ export default function CreateOrderPage() {
                   <span>- {formatCurrency(cleanDiscount)}</span>
                 </div>
               )}
+              {cleanCharge > 0 && (
+                <div className="flex justify-between text-xs text-sky-100">
+                  <span>Extra Charge</span>
+                  <span>+ {formatCurrency(cleanCharge)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-base font-extrabold pt-1 border-t border-white/15">
                 <span>Total Bill</span>
                 <span>{formatCurrency(totalBill)}</span>
@@ -979,6 +1041,69 @@ export default function CreateOrderPage() {
         </section>
       </div>
       </form>
+
+      <Modal
+        isOpen={!!kgDraft}
+        onClose={() => setKgDraft(null)}
+        title="Garment Details"
+        subtitle={`${serviceDef.label} · billed by weight`}
+      >
+        {kgDraft && (
+          <form onSubmit={handleSaveKgLine} className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                ['weight', 'Weight (kg)', '0.001'],
+                ['rate', 'Price per kg (₹)', 'any'],
+              ].map(([field, label, step]) => (
+                <label key={field} className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  {label}
+                  <input
+                    type="number"
+                    min="0"
+                    step={step}
+                    autoFocus={field === 'weight'}
+                    value={kgDraft[field]}
+                    onChange={(e) => {
+                      const { value } = e.target;
+                      setKgDraft((d) => ({ ...d, [field]: value }));
+                    }}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold"
+                  />
+                </label>
+              ))}
+            </div>
+
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              Garment Breakdown (optional) · Total {Object.values(kgDraft.counts).reduce((a, b) => a + b, 0)}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto">
+              {breakdownGarments.map((g) => (
+                <div key={g.id} className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
+                  <div className="text-[11px] font-bold text-slate-900 dark:text-white truncate">{g.name}</div>
+                  <div className="flex items-center justify-between">
+                    <button type="button" onClick={() => changeKgCount(g.name, -1)} aria-label={`Remove ${g.name}`} className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-white">{kgDraft.counts[g.name] || 0}</span>
+                    <button type="button" onClick={() => changeKgCount(g.name, 1)} aria-label={`Add ${g.name}`} className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setKgDraft(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                Cancel
+              </button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">
+                {kgDraft.id ? 'Update' : 'Add Garment'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* Add Custom Item Modal */}
       <Modal

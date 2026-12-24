@@ -110,7 +110,7 @@ function buildOrderStatusMessage(
     );
   } else if (itemChanged) {
     lines.push(
-      `Update on your garment: *${itemChanged.quantity}x ${itemChanged.name}* (${itemChanged.serviceType}) is now *${itemChanged.status}*.`
+      `Update on your garment: *${itemChanged.quantity}${itemChanged.unit === 'kg' ? ' kg' : 'x'} ${itemChanged.name}* (${itemChanged.serviceType}) is now *${itemChanged.status}*.`
     );
   } else if (order.status === 'Ready for Pickup') {
     lines.push(
@@ -141,7 +141,7 @@ function buildOrderStatusMessage(
     for (const item of previewItems) {
       const icon = getItemStatusEmoji(item.status);
       lines.push(
-        `${icon} ${item.quantity}x ${item.name} (${item.serviceType}) — *${item.status}*`
+        `${icon} ${item.quantity}${item.unit === 'kg' ? ' kg' : 'x'} ${item.name} (${item.serviceType}) — *${item.status}*`
       );
     }
     if (items.length > 8) {

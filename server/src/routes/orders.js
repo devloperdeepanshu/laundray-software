@@ -17,6 +17,13 @@ const {
 
 const router = express.Router();
 
+function cleanBreakdown(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((b) => ({ name: String(b?.name || '').trim(), qty: Math.floor(Number(b?.qty) || 0) }))
+    .filter((b) => b.name && b.qty > 0);
+}
+
 function isOrderCode(id) {
   const upper = String(id || '').trim().toUpperCase();
   return upper.startsWith('XP-') || upper.startsWith('FP-');
@@ -96,6 +103,10 @@ router.post('/', requireAuth, async (req, res, next) => {
       discount = 0,
       advancePayment = 0,
       paymentMethod = 'Cash',
+      extraCharge = 0,
+      pickupOrder = false,
+      homeDelivery = false,
+      bagCount = 0,
     } = req.body || {};
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -159,6 +170,8 @@ router.post('/', requireAuth, async (req, res, next) => {
         totalPrice: Math.round(quantity * pricePerItem * 100) / 100,
         status,
         notes: item.notes ? String(item.notes).trim() : '',
+        unit: item.unit === 'kg' ? 'kg' : 'pc',
+        breakdown: cleanBreakdown(item.breakdown),
         updatedAt: new Date(),
       };
     });
@@ -177,6 +190,10 @@ router.post('/', requireAuth, async (req, res, next) => {
       specialInstructions: specialInstructions ? String(specialInstructions).trim() : '',
       items: sanitizedItems,
       discount: Math.max(0, Number(discount) || 0),
+      extraCharge: Math.max(0, Number(extraCharge) || 0),
+      pickupOrder: Boolean(pickupOrder),
+      homeDelivery: Boolean(homeDelivery),
+      bagCount: Math.max(0, Math.floor(Number(bagCount) || 0)),
       advancePayment: Math.max(0, Number(advancePayment) || 0),
       subtotal: 0,
       totalBill: 0,
@@ -185,7 +202,11 @@ router.post('/', requireAuth, async (req, res, next) => {
       timeline: [
         {
           title: 'Order Created',
-          description: `Received ${sanitizedItems.reduce((sum, i) => sum + i.quantity, 0)} clothing item(s)`,
+          description: `Received ${sanitizedItems.reduce(
+            (sum, i) =>
+              sum + (i.unit === 'kg' ? i.breakdown.reduce((n, b) => n + b.qty, 0) : i.quantity),
+            0
+          )} clothing item(s)`,
           status: 'Received',
           actor: req.admin.name,
           timestamp: new Date(),
@@ -282,6 +303,8 @@ router.put('/:id', requireAuth, async (req, res, next) => {
     if (Array.isArray(items) && items.length > 0) {
       order.items = items.map((item, idx) => ({
         _id: item._id || undefined,
+        unit: item.unit === 'kg' ? 'kg' : 'pc',
+        breakdown: cleanBreakdown(item.breakdown),
         category: CLOTHING_CATEGORIES.includes(item.category) ? item.category : 'Other',
         name: String(item.name || '').trim() || `Item #${idx + 1}`,
         quantity: Math.max(1, Number(item.quantity) || 1),

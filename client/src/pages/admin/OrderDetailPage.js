@@ -311,7 +311,10 @@ export default function OrderDetailPage() {
   }
 
   const totalItems = order.items?.length || 0;
-  const totalPieces = (order.items || []).reduce((sum, i) => sum + (Number(i.quantity) || 1), 0);
+  const totalPieces = (order.items || []).reduce(
+    (sum, i) => sum + (i.unit === 'kg' ? (i.breakdown || []).reduce((n, b) => n + b.qty, 0) : Number(i.quantity) || 1),
+    0
+  );
   const readyCount = (order.items || []).filter(
     (i) => i.status === 'Ready' || i.status === 'Delivered'
   ).length;
@@ -572,6 +575,19 @@ export default function OrderDetailPage() {
                   <span>- {formatCurrency(order.discount)}</span>
                 </div>
               )}
+              {order.extraCharge > 0 && (
+                <div className="flex justify-between text-slate-500">
+                  <span>Extra Charge</span>
+                  <span>+ {formatCurrency(order.extraCharge)}</span>
+                </div>
+              )}
+              {(order.pickupOrder || order.homeDelivery || order.bagCount > 0) && (
+                <div className="text-[11px] font-semibold text-slate-500">
+                  {[order.pickupOrder && 'Pickup', order.homeDelivery && 'Home Delivery', order.bagCount > 0 && `Bags: ${order.bagCount}`]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              )}
               <div className="flex justify-between text-sm font-extrabold text-[#1D4ED8] dark:text-sky-300 pt-1.5 border-t border-slate-100 dark:border-slate-800">
                 <span>Grand Total</span>
                 <span>{formatCurrency(order.totalBill)}</span>
@@ -676,12 +692,17 @@ export default function OrderDetailPage() {
                             <StatusBadge status={item.status} size="xs" />
                             <span className="text-[10px] text-slate-400">{item.category}</span>
                           </div>
+                          {item.breakdown?.length > 0 && (
+                            <div className="mt-1 text-[10px] text-slate-500">
+                              {item.breakdown.map((b) => `${b.name} × ${b.qty}`).join(', ')}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </td>
 
                     <td className="py-3.5 px-3 text-center font-extrabold text-slate-800 dark:text-slate-100">
-                      {item.quantity}
+                      {item.quantity}{item.unit === 'kg' ? ' kg' : ''}
                     </td>
 
                     <td className="py-3.5 px-3 text-right text-slate-600 dark:text-slate-300 font-semibold">

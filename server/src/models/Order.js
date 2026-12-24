@@ -50,6 +50,12 @@ const ClothingItemSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    unit: { type: String, enum: ['pc', 'kg'], default: 'pc' },
+    // Optional piece count for items billed by weight
+    breakdown: {
+      type: [{ _id: false, name: { type: String, trim: true }, qty: { type: Number, min: 1 } }],
+      default: [],
+    },
     updatedAt: {
       type: Date,
       default: Date.now,
@@ -163,6 +169,14 @@ const OrderSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    extraCharge: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    pickupOrder: { type: Boolean, default: false },
+    homeDelivery: { type: Boolean, default: false },
+    bagCount: { type: Number, default: 0, min: 0 },
     totalBill: {
       type: Number,
       required: true,
@@ -232,7 +246,9 @@ function recalculateOrderFinancials(order) {
   order.subtotal = Math.round(subtotal * 100) / 100;
   const discount = Math.max(0, Math.min(order.subtotal, Number(order.discount) || 0));
   order.discount = discount;
-  order.totalBill = Math.max(0, Math.round((order.subtotal - discount) * 100) / 100);
+  const extraCharge = Math.max(0, Number(order.extraCharge) || 0);
+  order.extraCharge = extraCharge;
+  order.totalBill = Math.max(0, Math.round((order.subtotal - discount + extraCharge) * 100) / 100);
 
   const paidTotal = Math.max(0, Number(order.advancePayment) || 0);
   order.advancePayment = Math.min(order.totalBill, Math.round(paidTotal * 100) / 100);
