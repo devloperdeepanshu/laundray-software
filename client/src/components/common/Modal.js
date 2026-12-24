@@ -37,7 +37,6 @@ function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = 'max-w-l
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={PANEL_TRANSITION}
-            style={{ willChange: 'transform, opacity' }}
             className={`relative z-10 w-full ${maxWidth} bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-lg max-h-[90dvh] flex flex-col safe-pb`}
           >
             <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-100 dark:border-slate-800">

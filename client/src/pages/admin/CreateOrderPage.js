@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera, ChevronLeft, Search, User, Plus, Minus, Trash2, Pencil, Check, X } from 'lucide-react';
 import { customersApi, ordersApi, garmentsApi } from '../../services/api';
 import { getSuggestedPrice, formatCurrency } from '../../config/constants';
-import { ORDER_SERVICES, CATALOG_GROUPS, KG_CATEGORY, getServiceGarments } from '../../config/garmentCatalog';
+import { ORDER_SERVICES, CATALOG_GROUPS, KG_CATEGORY, getServiceGarments, getCountGarments } from '../../config/garmentCatalog';
 import GarmentVisual from '../../components/common/GarmentVisual';
 import AddGarmentPriceModal from '../../components/common/AddGarmentPriceModal';
 import Modal from '../../components/common/Modal';
@@ -154,8 +154,9 @@ export default function CreateOrderPage() {
       if (service.kg) {
         builtIn = [
           {
-            id: `kg-${service.id}`,
-            group: 'mens',
+            // One weight card for whichever category is selected
+            id: `kg-${service.id}-${activeGroup}`,
+            group: activeGroup,
             category: KG_CATEGORY,
             name: 'Clothes',
             serviceType: service.id,
@@ -170,7 +171,7 @@ export default function CreateOrderPage() {
       const names = new Set(saved.map(key));
       return [...saved, ...builtIn.filter((g) => !names.has(key(g)))];
     });
-  }, [activeService, savedGarments, services]);
+  }, [activeService, activeGroup, savedGarments, services]);
 
   const filteredCatalog = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
@@ -181,7 +182,14 @@ export default function CreateOrderPage() {
     );
   }, [serviceGarments, activeGroup, itemSearch]);
 
-  const breakdownNames = [...new Set([...garmentNames, ...Object.keys(kgDraft?.counts || {})])];
+  const [breakdownSearch, setBreakdownSearch] = useState('');
+  // Only the selected category's garments, plus anything already counted or typed in
+  const breakdownNames = [
+    ...new Set([
+      ...Object.keys(kgDraft?.counts || {}),
+      ...getCountGarments(kgDraft?.group || 'all', savedGarments),
+    ]),
+  ].filter((n) => n.toLowerCase().includes(breakdownSearch.trim().toLowerCase()));
 
   const addBreakdownGarment = () => {
     const name = window.prompt('Garment name')?.trim().slice(0, 40);
@@ -208,17 +216,24 @@ export default function CreateOrderPage() {
     setItemSearch(saved.length === 1 ? saved[0].name : '');
   };
 
-  const kgLineName = (entry) =>
-    entry.id.startsWith('kg-') ? `${entry.serviceType} (Per Kg)` : entry.name;
+  const groupLabel = (id) => groups.find((g) => g.id === id)?.label || id;
+  const kgLineName = (entry) => {
+    const category = entry.group === 'all' ? '' : ` - ${groupLabel(entry.group)}`;
+    return entry.id.startsWith('kg-')
+      ? `${entry.serviceType}${category} (Per Kg)`
+      : `${entry.name}${category}`;
+  };
   const findKgLine = (entry) =>
     items.find(
       (i) => i.unit === 'kg' && i.catalogId === entry.id
     );
 
   const openKgModal = (row, entry) => {
+    setBreakdownSearch('');
     setKgDraft({
       id: row?.id || null,
       catalogId: row?.catalogId || entry?.id,
+      group: row?.group || entry?.group || 'all',
       service: row?.serviceType || entry.serviceType,
       name: row?.name || kgLineName(entry),
       alias: row?.notes || '',
@@ -263,6 +278,7 @@ export default function CreateOrderPage() {
                 pricePerItem: data.pricePerItem,
               }),
               ...data,
+              group: kgDraft.group,
               unit: 'kg',
             },
           ]
@@ -774,7 +790,7 @@ export default function CreateOrderPage() {
         isOpen={!!kgDraft}
         onClose={() => setKgDraft(null)}
         title="Garment Details"
-        subtitle={kgDraft ? `${kgDraft.service} · billed by weight` : ''}
+        subtitle={kgDraft ? `${kgDraft.service} · ${groupLabel(kgDraft.group)} · billed by weight` : ''}
       >
         {kgDraft && (
           <form onSubmit={handleSaveKgLine} className="space-y-3.5">
@@ -822,6 +838,29 @@ export default function CreateOrderPage() {
 
             <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
               Garment Breakdown (optional) · Total {Object.values(kgDraft.counts).reduce((a, b) => a + b, 0)}
+            </div>
+            {Object.entries(kgDraft.counts).some(([, qty]) => qty > 0) && (
+              <div className="flex flex-wrap gap-1">
+                {Object.entries(kgDraft.counts)
+                  .filter(([, qty]) => qty > 0)
+                  .map(([name, qty]) => (
+                    <span key={name} className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950 text-[11px] font-semibold text-blue-700 dark:text-sky-300">
+                      {name} × {qty}
+                    </span>
+                  ))}
+              </div>
+            )}
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={breakdownSearch}
+                onChange={(e) => setBreakdownSearch(e.target.value)}
+                // Enter here must not save the whole kg line
+                onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                placeholder="Search garments..."
+                aria-label="Search garments"
+                className={`${FIELD} !pl-9`}
+              />
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto">
               {breakdownNames.map((n) => ({ id: n, name: n })).map((g) => (

@@ -126,3 +126,24 @@ export function getServiceGarments(service, priceFor, { kgMode = false } = {}) {
   });
   return out;
 }
+
+// Names offered for counting inside a weight (kg) line. No prices: the weight is billed.
+const COUNT_GARMENTS = {
+  mens: ['Shirt', 'T-Shirt', 'Pant', 'Jeans', 'Trousers', 'Shorts', 'Lower / Track Pant', 'Kurta', 'Pajama', 'Sherwani', 'Coat', 'Blazer', 'Waistcoat', 'Jacket', 'Sweater', 'Sweatshirt', 'Hoodie', 'Vest', 'Undergarments', 'Socks', 'Tie', 'Muffler', 'Cap', 'Handkerchief', 'Turban', 'Night Suit', 'Dhoti'],
+  womens: ['Kurti', 'Kameez', 'Salwar', 'Chunni / Dupatta', 'Saree', 'Blouse', 'Petticoat', 'Lehenga', 'Top', 'T-Shirt', 'Shirt', 'Jeans', 'Pant', 'Palazzo', 'Leggings', 'Skirt', 'Dress', 'Gown', 'Sweater', 'Cardigan', 'Jacket', 'Shawl', 'Stole', 'Night Suit', 'Nighty', 'Undergarments', 'Socks'],
+  kids: ['Kids Shirt', 'Kids T-Shirt', 'Kids Pant', 'Kids Jeans', 'Kids Shorts', 'Kids Frock', 'Kids Dress', 'Kids Skirt', 'Kids Sweater', 'Kids Jacket', 'Kids Night Suit', 'School Uniform', 'Kids Undergarments', 'Kids Socks', 'Baby Suit'],
+  household: ['Bedsheet (Single)', 'Bedsheet (Double)', 'Pillow Cover', 'Cushion Cover', 'Blanket', 'Quilt', 'Comforter', 'Curtain', 'Towel', 'Bath Robe', 'Table Cloth', 'Sofa Cover', 'Door Mat', 'Carpet'],
+  bag: ['Backpack', 'Laptop Bag', 'Handbag', 'Bag Trolley Small', 'Bag Trolley Medium', 'Bag Trolley Large'],
+  shoes: ['Sports Shoes', 'Leather Shoes', 'Boots', 'Sandals', 'Slippers'],
+  toy: ['Soft Toy Small', 'Soft Toy Medium', 'Soft Toy Large'],
+};
+
+/** Garment names for one category, or every name when the category is "all". */
+export function getCountGarments(group, saved = []) {
+  const names =
+    group === 'all' ? Object.values(COUNT_GARMENTS).flat() : [...(COUNT_GARMENTS[group] || [])];
+  saved.forEach((g) => {
+    if (g.unit !== 'kg' && (group === 'all' || g.group === group)) names.push(g.name);
+  });
+  return [...new Set(names)];
+}
