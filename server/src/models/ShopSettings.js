@@ -22,6 +22,7 @@ const ShopSettingsSchema = new mongoose.Schema(
       default: '91',
       trim: true,
     },
+    garmentsSeeded: { type: Boolean, default: false },
     whatsappEnabled: {
       type: Boolean,
       default: true,

@@ -70,7 +70,10 @@ export default function AddGarmentPriceModal({
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await garmentsApi.bulkSave(rows.map(({ key, ...row }) => row));
+      const res = await garmentsApi.bulkSave(rows.map(({ key, ...row }) =>
+          // Count-only garments appear in the KG popup and carry no price
+          row.unit === 'count' ? { ...row, serviceType: 'Count only', price: 0 } : row
+        ));
       showToast(`${res.garments.length} item(s) saved!`);
       onSaved(res.garments);
     } catch (err) {
@@ -83,7 +86,7 @@ export default function AddGarmentPriceModal({
   const selects = [
     ['group', 'Category', groupOptions, setExtraGroups],
     ['serviceType', 'Service', serviceOptions, setExtraServices],
-    ['unit', 'Unit', [{ id: 'pc', label: 'Quantity' }, { id: 'kg', label: 'Kilogram' }]],
+    ['unit', 'Unit', [{ id: 'pc', label: 'Quantity' }, { id: 'kg', label: 'Kilogram' }, { id: 'count', label: 'Count only (KG popup)' }]],
   ];
 
   // "+" beside a dropdown: type a new name and it is selected for that row
@@ -133,7 +136,7 @@ export default function AddGarmentPriceModal({
                 )}
               </div>
             ))}
-            <input required type="number" min="0" step="any" aria-label="Price" placeholder="Price" value={row.price} onChange={(e) => setField(row.key, 'price', e.target.value)} className={INPUT} />
+            <input required={row.unit !== 'count'} disabled={row.unit === 'count'} type="number" min="0" step="any" aria-label="Price" placeholder="Price" value={row.price} onChange={(e) => setField(row.key, 'price', e.target.value)} className={INPUT} />
             <button type="button" aria-label="Remove row" onClick={() => setRows((p) => p.filter((r) => r.key !== row.key))} className="p-2 text-rose-500 justify-self-end">
               <X className="w-4 h-4" />
             </button>

@@ -8,7 +8,6 @@ const { syncCustomerStats, normalizeMobile } = require('../utils/customerStats')
 const { emitOrderUpdate } = require('../utils/realtime');
 const { dispatchOrderWhatsAppNotification } = require('../utils/whatsapp');
 const {
-  CLOTHING_CATEGORIES,
   ITEM_STATUSES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
@@ -157,7 +156,7 @@ router.post('/', requireAuth, async (req, res, next) => {
 
     // Validate & normalize clothing items
     const sanitizedItems = items.map((item, idx) => {
-      const category = CLOTHING_CATEGORIES.includes(item.category) ? item.category : 'Other';
+      const category = String(item.category || '').trim().slice(0, 40) || 'Other';
       const serviceType = String(item.serviceType || '').trim() || 'Dry Cleaning';
       const quantity = Math.max(1, Number(item.quantity) || 1);
       const pricePerItem = Math.max(0, Number(item.pricePerItem) || 0);
@@ -311,7 +310,7 @@ router.put('/:id', requireAuth, async (req, res, next) => {
         _id: item._id || undefined,
         unit: item.unit === 'kg' ? 'kg' : 'pc',
         breakdown: cleanBreakdown(item.breakdown),
-        category: CLOTHING_CATEGORIES.includes(item.category) ? item.category : 'Other',
+        category: String(item.category || '').trim().slice(0, 40) || 'Other',
         name: String(item.name || '').trim() || `Item #${idx + 1}`,
         quantity: Math.max(1, Number(item.quantity) || 1),
         serviceType: String(item.serviceType || '').trim() || 'Normal Wash',

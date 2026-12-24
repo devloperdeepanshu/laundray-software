@@ -115,6 +115,8 @@ export const ordersApi = {
 export const garmentsApi = {
   list: () => api.get('/garments').then((r) => r.data),
   bulkSave: (items) => api.post('/garments/bulk', { items }).then((r) => r.data),
+  update: (id, payload) => api.put(`/garments/${id}`, payload).then((r) => r.data),
+  remove: (id) => api.delete(`/garments/${id}`).then((r) => r.data),
 };
 
 export const settingsApi = {

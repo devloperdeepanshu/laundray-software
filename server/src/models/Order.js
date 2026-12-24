@@ -1,6 +1,5 @@
 const mongoose = require('mongoose');
 const {
-  CLOTHING_CATEGORIES,
   ITEM_STATUSES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
@@ -10,7 +9,8 @@ const ClothingItemSchema = new mongoose.Schema(
   {
     category: {
       type: String,
-      enum: CLOTHING_CATEGORIES,
+      trim: true,
+      maxlength: 40,
       required: true,
     },
     name: {

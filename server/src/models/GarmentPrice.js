@@ -8,7 +8,7 @@ const GarmentPriceSchema = new mongoose.Schema(
     // Free text so the shop can create its own categories and services
     group: { type: String, trim: true, default: 'other', maxlength: 40 },
     serviceType: { type: String, required: true, trim: true, maxlength: 40 },
-    unit: { type: String, enum: ['pc', 'kg'], default: 'pc' },
+    unit: { type: String, enum: ['pc', 'kg', 'count'], default: 'pc' },
     price: { type: Number, required: [true, 'Price is required'], min: 0 },
   },
   { timestamps: true }

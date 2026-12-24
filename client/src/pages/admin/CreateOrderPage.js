@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera, ChevronLeft, Search, User, Plus, Minus, Trash2, Pencil, Check, X } from 'lucide-react';
 import { customersApi, ordersApi, garmentsApi } from '../../services/api';
-import { getSuggestedPrice, formatCurrency } from '../../config/constants';
-import { ORDER_SERVICES, CATALOG_GROUPS, KG_CATEGORY, getServiceGarments, getCountGarments } from '../../config/garmentCatalog';
+import { formatCurrency } from '../../config/constants';
+import { ORDER_SERVICES, CATALOG_GROUPS, KG_CATEGORY } from '../../config/garmentCatalog';
 import GarmentVisual from '../../components/common/GarmentVisual';
 import AddGarmentPriceModal from '../../components/common/AddGarmentPriceModal';
 import Modal from '../../components/common/Modal';
@@ -125,53 +125,30 @@ export default function CreateOrderPage() {
   }, [savedGarments]);
 
   const services = useMemo(() => {
-    const known = new Set(ORDER_SERVICES.map((x) => x.id));
+    const known = new Set([...ORDER_SERVICES.map((x) => x.id), 'Count only']);
     const custom = [...new Set(savedGarments.map((g) => g.serviceType))].filter((id) => !known.has(id));
-    return [...ORDER_SERVICES, ...custom.map((id) => ({ id, label: id, custom: true }))];
+    return [...ORDER_SERVICES, ...custom.map((id) => ({ id, label: id }))];
   }, [savedGarments]);
 
-  const garmentNames = useMemo(
-    () => [...new Set([...savedGarments.map((g) => g.name), ...getServiceGarments('Dry Cleaning', getSuggestedPrice).map((g) => g.name)])],
-    [savedGarments]
-  );
+  const garmentNames = useMemo(() => [...new Set(savedGarments.map((g) => g.name))], [savedGarments]);
 
-  // Built-in garments plus saved ones; a saved item replaces a built-in of the same name
-  const serviceGarments = useMemo(() => {
-    const shown = services.filter((x) => activeService === 'all' || x.id === activeService);
-    return shown.flatMap((service) => {
-      const saved = savedGarments
-        .filter((g) => g.serviceType === service.id)
+  // Every card comes from the shop's own item list (Settings > Items & Prices)
+  const serviceGarments = useMemo(
+    () =>
+      savedGarments
+        .filter((g) => g.unit !== 'count' && (activeService === 'all' || g.serviceType === activeService))
         .map((g) => ({
           id: `db-${g._id}`,
           group: g.group,
-          category: g.unit === 'kg' ? KG_CATEGORY : 'Other',
+          category:
+            g.unit === 'kg' ? KG_CATEGORY : CATALOG_GROUPS.find((c) => c.id === g.group)?.label || g.group,
           name: g.name,
           serviceType: g.serviceType,
           pricePerItem: g.price,
           unit: g.unit,
-        }));
-      let builtIn = [];
-      if (service.kg) {
-        builtIn = [
-          {
-            // One weight card for whichever category is selected
-            id: `kg-${service.id}-${activeGroup}`,
-            group: activeGroup,
-            category: KG_CATEGORY,
-            name: 'Clothes',
-            serviceType: service.id,
-            pricePerItem: service.kgRate,
-            unit: 'kg',
-          },
-        ];
-      } else if (!service.custom) {
-        builtIn = getServiceGarments(service.id, getSuggestedPrice);
-      }
-      const key = (g) => `${g.name}|${g.group}`.toLowerCase();
-      const names = new Set(saved.map(key));
-      return [...saved, ...builtIn.filter((g) => !names.has(key(g)))];
-    });
-  }, [activeService, activeGroup, savedGarments, services]);
+        })),
+    [activeService, savedGarments]
+  );
 
   const filteredCatalog = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
@@ -184,10 +161,13 @@ export default function CreateOrderPage() {
 
   const [breakdownSearch, setBreakdownSearch] = useState('');
   // Only the selected category's garments, plus anything already counted or typed in
+  const breakdownGroup = kgDraft?.group || 'all';
   const breakdownNames = [
     ...new Set([
       ...Object.keys(kgDraft?.counts || {}),
-      ...getCountGarments(kgDraft?.group || 'all', savedGarments),
+      ...savedGarments
+        .filter((g) => g.unit !== 'kg' && (breakdownGroup === 'all' || g.group === breakdownGroup))
+        .map((g) => g.name),
     ]),
   ].filter((n) => n.toLowerCase().includes(breakdownSearch.trim().toLowerCase()));
 
@@ -219,7 +199,7 @@ export default function CreateOrderPage() {
   const groupLabel = (id) => groups.find((g) => g.id === id)?.label || id;
   const kgLineName = (entry) => {
     const category = entry.group === 'all' ? '' : ` - ${groupLabel(entry.group)}`;
-    return entry.id.startsWith('kg-')
+    return entry.name === 'Clothes'
       ? `${entry.serviceType}${category} (Per Kg)`
       : `${entry.name}${category}`;
   };

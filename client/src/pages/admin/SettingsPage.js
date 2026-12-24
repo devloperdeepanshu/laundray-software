@@ -18,6 +18,7 @@ import { authApi, settingsApi } from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import ItemsManager from '../../components/common/ItemsManager';
 import { SHOP_CONFIG } from '../../config/shopConfig';
 
 export default function SettingsPage() {
@@ -226,6 +227,8 @@ export default function SettingsPage() {
           {SHOP_CONFIG.name} · Configure WhatsApp alerts, password, and staff accounts
         </p>
       </div>
+
+      {admin?.role !== 'staff' && <ItemsManager />}
 
       {/* WhatsApp Notification Settings Card */}
       <form
