@@ -49,7 +49,8 @@ router.get('/', requireAuth, async (req, res, next) => {
 // POST /api/customers
 router.post('/', requireAuth, async (req, res, next) => {
   try {
-    const { name, mobile, email, address, notes } = req.body || {};
+    const { name, mobile, email, address, notes, whatsappNumber, source, permanentDiscount, openingBalance } =
+      req.body || {};
     const cleanMobile = normalizeMobile(mobile);
 
     if (!name || !cleanMobile) {
@@ -74,6 +75,11 @@ router.post('/', requireAuth, async (req, res, next) => {
       email: email ? String(email).trim().toLowerCase() : '',
       address: address ? String(address).trim() : '',
       notes: notes ? String(notes).trim() : '',
+      whatsappNumber: normalizeMobile(whatsappNumber),
+      source: source ? String(source).trim() : '',
+      permanentDiscount: Math.min(100, Math.max(0, Number(permanentDiscount) || 0)),
+      openingBalance: Math.max(0, Number(openingBalance) || 0),
+      pendingBalance: Math.max(0, Number(openingBalance) || 0),
     });
 
     await ActivityLog.create({
@@ -106,7 +112,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
     }
 
     const [orders, activities] = await Promise.all([
-      Order.find({ customer: customer._id }).sort({ receivedDate: -1 }).lean(),
+      Order.find({ customer: customer._id }).select('-photos').sort({ receivedDate: -1 }).lean(),
       ActivityLog.find({ customer: customer._id }).sort({ createdAt: -1 }).limit(30).lean(),
     ]);
 

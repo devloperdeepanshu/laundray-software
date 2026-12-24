@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, Search, User, Plus, Minus, Trash2, Pencil, Check, X } from 'lucide-react';
+import { Camera, ChevronLeft, Search, User, Plus, Minus, Trash2, Pencil, Check, X } from 'lucide-react';
 import { customersApi, ordersApi, garmentsApi } from '../../services/api';
 import { getSuggestedPrice, formatCurrency } from '../../config/constants';
 import { ORDER_SERVICES, CATALOG_GROUPS, KG_CATEGORY, getServiceGarments } from '../../config/garmentCatalog';
@@ -8,6 +8,17 @@ import GarmentVisual from '../../components/common/GarmentVisual';
 import AddGarmentPriceModal from '../../components/common/AddGarmentPriceModal';
 import Modal from '../../components/common/Modal';
 import { useToast } from '../../context/ToastContext';
+
+// Shrink a camera photo so it fits comfortably inside the order record
+async function compressPhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.6);
+}
 
 const PANEL = 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl';
 const FIELD =
@@ -54,7 +65,10 @@ export default function CreateOrderPage() {
   const [activeGroup, setActiveGroup] = useState('all');
   const [itemSearch, setItemSearch] = useState('');
   const [savedGarments, setSavedGarments] = useState([]);
-  const [priceModalOpen, setPriceModalOpen] = useState(false);
+  // Add/edit price popup: null when closed, otherwise the first row's values
+  const [priceDraft, setPriceDraft] = useState(null);
+  const [tokenNumber, setTokenNumber] = useState('');
+  const [photos, setPhotos] = useState([]);
   // Weight entry popup: null when closed
   const [kgDraft, setKgDraft] = useState(null);
   const [items, setItems] = useState([]);
@@ -104,10 +118,27 @@ export default function CreateOrderPage() {
     return () => clearTimeout(timer);
   }, [custQuery]);
 
+  const groups = useMemo(() => {
+    const known = new Set(CATALOG_GROUPS.map((g) => g.id));
+    const custom = [...new Set(savedGarments.map((g) => g.group))].filter((id) => !known.has(id) && id !== 'shoes_bags');
+    return [...CATALOG_GROUPS, ...custom.map((id) => ({ id, label: id }))];
+  }, [savedGarments]);
+
+  const services = useMemo(() => {
+    const known = new Set(ORDER_SERVICES.map((x) => x.id));
+    const custom = [...new Set(savedGarments.map((g) => g.serviceType))].filter((id) => !known.has(id));
+    return [...ORDER_SERVICES, ...custom.map((id) => ({ id, label: id, custom: true }))];
+  }, [savedGarments]);
+
+  const garmentNames = useMemo(
+    () => [...new Set([...savedGarments.map((g) => g.name), ...getServiceGarments('Dry Cleaning', getSuggestedPrice).map((g) => g.name)])],
+    [savedGarments]
+  );
+
   // Built-in garments plus saved ones; a saved item replaces a built-in of the same name
   const serviceGarments = useMemo(() => {
-    const services = ORDER_SERVICES.filter((x) => activeService === 'all' || x.id === activeService);
-    return services.flatMap((service) => {
+    const shown = services.filter((x) => activeService === 'all' || x.id === activeService);
+    return shown.flatMap((service) => {
       const saved = savedGarments
         .filter((g) => g.serviceType === service.id)
         .map((g) => ({
@@ -119,23 +150,27 @@ export default function CreateOrderPage() {
           pricePerItem: g.price,
           unit: g.unit,
         }));
-      const builtIn = service.kg
-        ? [
-            {
-              id: `kg-${service.id}`,
-              group: 'all',
-              category: KG_CATEGORY,
-              name: 'Clothes',
-              serviceType: service.id,
-              pricePerItem: service.kgRate,
-              unit: 'kg',
-            },
-          ]
-        : getServiceGarments(service.id, getSuggestedPrice);
-      const names = new Set(saved.map((g) => g.name.toLowerCase()));
-      return [...saved, ...builtIn.filter((g) => !names.has(g.name.toLowerCase()))];
+      let builtIn = [];
+      if (service.kg) {
+        builtIn = [
+          {
+            id: `kg-${service.id}`,
+            group: 'mens',
+            category: KG_CATEGORY,
+            name: 'Clothes',
+            serviceType: service.id,
+            pricePerItem: service.kgRate,
+            unit: 'kg',
+          },
+        ];
+      } else if (!service.custom) {
+        builtIn = getServiceGarments(service.id, getSuggestedPrice);
+      }
+      const key = (g) => `${g.name}|${g.group}`.toLowerCase();
+      const names = new Set(saved.map(key));
+      return [...saved, ...builtIn.filter((g) => !names.has(key(g)))];
     });
-  }, [activeService, savedGarments]);
+  }, [activeService, savedGarments, services]);
 
   const filteredCatalog = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
@@ -146,16 +181,28 @@ export default function CreateOrderPage() {
     );
   }, [serviceGarments, activeGroup, itemSearch]);
 
-  const kgService = kgDraft?.service;
-  const breakdownGarments = useMemo(
-    () => (kgService ? getServiceGarments(kgService, getSuggestedPrice) : []),
-    [kgService]
-  );
+  const breakdownNames = [...new Set([...garmentNames, ...Object.keys(kgDraft?.counts || {})])];
+
+  const addBreakdownGarment = () => {
+    const name = window.prompt('Garment name')?.trim().slice(0, 40);
+    if (name) changeKgCount(name, 1);
+  };
+
+  const addPhotos = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    try {
+      const added = await Promise.all(files.slice(0, 4 - photos.length).map(compressPhoto));
+      setPhotos((prev) => [...prev, ...added].slice(0, 4));
+    } catch (err) {
+      showToast('Could not read that photo.', 'error');
+    }
+  };
 
   const handleGarmentsSaved = (saved) => {
     const ids = new Set(saved.map((g) => g._id));
     setSavedGarments((prev) => [...saved, ...prev.filter((g) => !ids.has(g._id))]);
-    setPriceModalOpen(false);
+    setPriceDraft(null);
     setActiveService(saved[0].serviceType);
     setActiveGroup('all');
     setItemSearch(saved.length === 1 ? saved[0].name : '');
@@ -165,14 +212,16 @@ export default function CreateOrderPage() {
     entry.id.startsWith('kg-') ? `${entry.serviceType} (Per Kg)` : entry.name;
   const findKgLine = (entry) =>
     items.find(
-      (i) => i.unit === 'kg' && i.serviceType === entry.serviceType && i.name === kgLineName(entry)
+      (i) => i.unit === 'kg' && i.catalogId === entry.id
     );
 
   const openKgModal = (row, entry) => {
     setKgDraft({
       id: row?.id || null,
+      catalogId: row?.catalogId || entry?.id,
       service: row?.serviceType || entry.serviceType,
       name: row?.name || kgLineName(entry),
+      alias: row?.notes || '',
       weight: row?.quantity ?? '',
       rate: row?.pricePerItem ?? entry.pricePerItem,
       counts: Object.fromEntries((row?.breakdown || []).map((b) => [b.name, b.qty])),
@@ -194,6 +243,7 @@ export default function CreateOrderPage() {
     }
     const data = {
       quantity: weight,
+      notes: (kgDraft.alias || '').trim(),
       pricePerItem: Math.max(0, Number(kgDraft.rate) || 0),
       breakdown: Object.entries(kgDraft.counts)
         .filter(([, qty]) => qty > 0)
@@ -206,6 +256,7 @@ export default function CreateOrderPage() {
             ...prev,
             {
               ...makeCartRow({
+                catalogId: kgDraft.catalogId,
                 category: KG_CATEGORY,
                 name: kgDraft.name,
                 serviceType: kgDraft.service,
@@ -274,7 +325,9 @@ export default function CreateOrderPage() {
   const totalPieces = items.reduce((sum, i) => sum + piecesIn(i), 0);
   const lineTotal = (i) => i.quantity * (Number(i.pricePerItem) || 0);
   const subtotal = items.reduce((sum, i) => sum + lineTotal(i), 0);
-  const cleanDiscount = Math.max(0, Math.min(subtotal, Number(discount) || 0));
+  // Blank discount box means the customer's permanent discount applies
+  const autoDiscount = Math.round((subtotal * (selectedCustomer?.permanentDiscount || 0)) / 100);
+  const cleanDiscount = Math.max(0, Math.min(subtotal, discount === '' ? autoDiscount : Number(discount) || 0));
   const cleanCharge = Math.max(0, Number(extraCharge) || 0);
   const totalBill = Math.max(0, subtotal - cleanDiscount + cleanCharge);
   const paid =
@@ -309,6 +362,8 @@ export default function CreateOrderPage() {
         extraCharge: cleanCharge,
         advancePayment: paid,
         paymentMethod: payMode === 'later' ? 'Cash' : payMode,
+        tokenNumber,
+        photos,
         pickupOrder,
         homeDelivery,
         bagCount: bagGiven ? Math.max(1, Number(bagCount) || 1) : 0,
@@ -368,7 +423,7 @@ export default function CreateOrderPage() {
                     aria-label="Add customer"
                     onClick={() => {
                       const isPhone = /^[\d+\s-]+$/.test(custQuery);
-                      setCustomerDraft({ name: isPhone ? '' : custQuery, mobile: isPhone ? custQuery : '', address: '' });
+                      setCustomerDraft({ name: isPhone ? '' : custQuery, mobile: isPhone ? custQuery : '', whatsappNumber: '', source: '', permanentDiscount: '', openingBalance: '', address: '' });
                     }}
                     className="px-3 rounded-xl bg-[#1D4ED8] text-white shrink-0"
                   >
@@ -428,6 +483,10 @@ export default function CreateOrderPage() {
               Expected Delivery
               <input type="date" value={expectedDeliveryDate} onChange={(e) => setExpectedDeliveryDate(e.target.value)} className={`${FIELD} mt-1`} />
             </label>
+            <label className={`${LABEL} col-span-2`}>
+              Token Number
+              <input value={tokenNumber} maxLength={30} onChange={(e) => setTokenNumber(e.target.value)} placeholder="Token number" className={`${FIELD} mt-1`} />
+            </label>
           </section>
         </div>
 
@@ -437,15 +496,15 @@ export default function CreateOrderPage() {
             <section className={`${PANEL} p-3 space-y-2`}>
               <div className="flex items-center gap-2 overflow-x-auto">
                 <span className="w-16 shrink-0 text-xs font-bold text-slate-500">Category</span>
-                {CATALOG_GROUPS.filter((g) => g.id !== 'steam_kg').map((g) => (
+                {groups.map((g) => (
                   <button key={g.id} type="button" onClick={() => setActiveGroup(g.id)} className={chip(activeGroup === g.id)}>
-                    {g.id === 'all' ? 'All' : g.label}
+                    {g.label}
                   </button>
                 ))}
               </div>
               <div className="flex items-center gap-2 overflow-x-auto">
                 <span className="w-16 shrink-0 text-xs font-bold text-slate-500">Service</span>
-                {[{ id: 'all', label: 'All' }, ...ORDER_SERVICES].map((srv) => (
+                {[{ id: 'all', label: 'All' }, ...services].map((srv) => (
                   <button key={srv.id} type="button" onClick={() => setActiveService(srv.id)} className={chip(activeService === srv.id)}>
                     {srv.label}
                   </button>
@@ -460,7 +519,7 @@ export default function CreateOrderPage() {
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input value={itemSearch} onChange={(e) => setItemSearch(e.target.value)} placeholder="Search garment..." className={`${FIELD} !pl-9`} />
                 </div>
-                <button type="button" onClick={() => setPriceModalOpen(true)} aria-label="Add garment price" className="p-2 rounded-xl bg-[#1D4ED8] text-white shrink-0">
+                <button type="button" onClick={() => setPriceDraft({ name: itemSearch.trim() })} aria-label="Add garment price" className="p-2 rounded-xl bg-[#1D4ED8] text-white shrink-0">
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
@@ -468,7 +527,7 @@ export default function CreateOrderPage() {
               {filteredCatalog.length === 0 ? (
                 <div className="py-10 text-center text-xs font-bold text-slate-500">
                   No Data Found
-                  <button type="button" onClick={() => setPriceModalOpen(true)} className="block mx-auto mt-2 text-blue-600">
+                  <button type="button" onClick={() => setPriceDraft({ name: itemSearch.trim() })} className="block mx-auto mt-2 text-blue-600">
                     + Add this item
                   </button>
                 </div>
@@ -481,10 +540,26 @@ export default function CreateOrderPage() {
                     return (
                       <div
                         key={entry.id}
-                        className={`p-2 rounded-xl border flex flex-col items-center text-center gap-1 ${
+                        className={`relative p-2 rounded-xl border flex flex-col items-center text-center gap-1 ${
                           qty || kgLine ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/30' : 'border-slate-200 dark:border-slate-800'
                         }`}
                       >
+                        <button
+                          type="button"
+                          aria-label={`Edit price of ${entry.name}`}
+                          onClick={() =>
+                            setPriceDraft({
+                              name: entry.name,
+                              group: entry.group,
+                              serviceType: entry.serviceType,
+                              unit: entry.unit === 'kg' ? 'kg' : 'pc',
+                              price: entry.pricePerItem,
+                            })
+                          }
+                          className="absolute top-1 right-1 p-1 text-slate-400 hover:text-blue-600"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
                         <GarmentVisual category={entry.category} size="sm" />
                         <div className="text-[11px] font-extrabold uppercase leading-tight line-clamp-2 text-slate-900 dark:text-white">
                           {entry.name}
@@ -541,7 +616,10 @@ export default function CreateOrderPage() {
                   {items.map((item) => (
                     <div key={item.id} className="grid grid-cols-[1fr_3rem_4rem_4rem_3.5rem] gap-1 items-center py-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-900 dark:text-white">
                       <div className="min-w-0">
-                        <div className="font-bold truncate">{item.name}</div>
+                        <div className="font-bold truncate">
+                          {item.name}
+                          {item.notes ? ` (${item.notes})` : ''}
+                        </div>
                         <div className="text-[10px] text-slate-500">
                           {item.serviceType}
                           {item.unit === 'kg' ? ` · ${item.quantity} kg` : ''}
@@ -586,7 +664,7 @@ export default function CreateOrderPage() {
                 </label>
                 <label className={LABEL}>
                   Discount
-                  <input type="number" min="0" placeholder="0" value={discount} onChange={(e) => setDiscount(e.target.value)} className={`${FIELD} mt-1`} />
+                  <input type="number" min="0" placeholder={String(autoDiscount)} value={discount} onChange={(e) => setDiscount(e.target.value)} className={`${FIELD} mt-1`} />
                 </label>
                 <div>
                   <span className={LABEL}>Grand Total</span>
@@ -620,12 +698,28 @@ export default function CreateOrderPage() {
                   <input type="number" min="0" placeholder={String(totalBill)} value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} className={`${FIELD} mt-1`} />
                 </label>
               )}
+              <div className="flex flex-wrap items-center gap-2">
+                {photos.map((src, i) => (
+                  <div key={src.slice(-40) + i} className="relative">
+                    <img src={src} alt={`Order ${i + 1}`} className="w-14 h-14 object-cover rounded-lg" />
+                    <button type="button" aria-label="Remove photo" onClick={() => setPhotos((prev) => prev.filter((_, x) => x !== i))} className="absolute -top-1 -right-1 bg-rose-500 text-white rounded-full p-0.5">
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+                {photos.length < 4 && (
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-blue-400 text-xs font-bold text-blue-600 cursor-pointer">
+                    <Camera className="w-4 h-4" /> Order Photos
+                    <input type="file" accept="image/*" multiple onChange={addPhotos} className="hidden" />
+                  </label>
+                )}
+              </div>
               <input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Remarks" className={FIELD} />
             </section>
           </div>
         </div>
 
-        <div className="sticky bottom-16 lg:bottom-2 z-10">
+        <div className="sticky bottom-2 z-10">
           <button
             type="button"
             onClick={handleBookOrder}
@@ -644,6 +738,10 @@ export default function CreateOrderPage() {
             {[
               ['name', 'Name *', 'text', true],
               ['mobile', 'Phone *', 'tel', true],
+              ['whatsappNumber', 'WhatsApp number (optional)', 'tel', false],
+              ['source', 'Source (e.g. Walk-in, Google)', 'text', false],
+              ['permanentDiscount', 'Permanent Discount (%)', 'number', false],
+              ['openingBalance', 'Opening Balance (₹)', 'number', false],
               ['address', 'Address (optional)', 'text', false],
             ].map(([field, label, type, required]) => (
               <label key={field} className={LABEL}>
@@ -703,11 +801,30 @@ export default function CreateOrderPage() {
               ))}
             </div>
 
+            <label className={LABEL}>
+              Garment Alias
+              <input
+                value={kgDraft.alias}
+                onChange={(e) => {
+                  const { value } = e.target;
+                  setKgDraft((d) => ({ ...d, alias: value }));
+                }}
+                className={`${FIELD} mt-1`}
+              />
+            </label>
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <input type="checkbox" checked={expressDelivery} onChange={(e) => toggleExpress(e.target.checked)} />
+              Express delivery
+            </label>
+            <button type="button" onClick={addBreakdownGarment} className="text-xs font-bold text-blue-600">
+              + Add Garment
+            </button>
+
             <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
               Garment Breakdown (optional) · Total {Object.values(kgDraft.counts).reduce((a, b) => a + b, 0)}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto">
-              {breakdownGarments.map((g) => (
+              {breakdownNames.map((n) => ({ id: n, name: n })).map((g) => (
                 <div key={g.id} className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
                   <div className="text-[11px] font-bold text-slate-900 dark:text-white truncate">{g.name}</div>
                   <div className="flex items-center justify-between">
@@ -735,11 +852,14 @@ export default function CreateOrderPage() {
         )}
       </Modal>
 
-      {priceModalOpen && (
+      {priceDraft && (
         <AddGarmentPriceModal
-          defaultService={activeService}
-          defaultName={filteredCatalog.length === 0 ? itemSearch.trim() : ''}
-          onClose={() => setPriceModalOpen(false)}
+          defaultService={activeService === 'all' ? 'Dry Cleaning' : activeService}
+          initial={priceDraft}
+          groups={groups}
+          services={services}
+          garmentNames={garmentNames}
+          onClose={() => setPriceDraft(null)}
           onSaved={handleGarmentsSaved}
         />
       )}

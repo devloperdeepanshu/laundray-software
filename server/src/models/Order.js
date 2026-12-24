@@ -1,7 +1,6 @@
 const mongoose = require('mongoose');
 const {
   CLOTHING_CATEGORIES,
-  SERVICE_TYPES,
   ITEM_STATUSES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
@@ -27,7 +26,8 @@ const ClothingItemSchema = new mongoose.Schema(
     },
     serviceType: {
       type: String,
-      enum: SERVICE_TYPES,
+      trim: true,
+      maxlength: 40,
       required: true,
     },
     pricePerItem: {
@@ -174,6 +174,9 @@ const OrderSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    tokenNumber: { type: String, trim: true, default: '', maxlength: 30 },
+    // Small compressed JPEG data URLs taken at intake
+    photos: { type: [String], default: [] },
     pickupOrder: { type: Boolean, default: false },
     homeDelivery: { type: Boolean, default: false },
     bagCount: { type: Number, default: 0, min: 0 },

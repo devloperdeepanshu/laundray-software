@@ -27,8 +27,9 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
       const name = String(item?.name || '').trim();
       return new GarmentPrice({
         name,
-        nameKey: name.toLowerCase(),
-        group: item?.group,
+        // Same name may exist once per category, e.g. "Clothes" for Men and for Kids
+        nameKey: `${name.toLowerCase()}|${item?.group || 'other'}`,
+        group: item?.group || 'other',
         serviceType: item?.serviceType,
         unit: item?.unit,
         price: item?.price === '' ? undefined : item?.price,
@@ -42,7 +43,11 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
       const { _id, ...data } = d.toObject();
       garments.push(
         await GarmentPrice.findOneAndUpdate(
-          { nameKey: data.nameKey, serviceType: data.serviceType },
+          {
+            nameKey: { $in: [data.nameKey, data.name.toLowerCase()] },
+            group: data.group,
+            serviceType: data.serviceType,
+          },
           { $set: data },
           { upsert: true, new: true }
         ).lean()

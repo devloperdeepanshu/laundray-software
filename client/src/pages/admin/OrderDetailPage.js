@@ -581,6 +581,16 @@ export default function OrderDetailPage() {
                   <span>+ {formatCurrency(order.extraCharge)}</span>
                 </div>
               )}
+              {order.tokenNumber && (
+                <div className="text-[11px] font-semibold text-slate-500">Token: {order.tokenNumber}</div>
+              )}
+              {order.photos?.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {order.photos.map((src, i) => (
+                    <img key={i} src={src} alt={`Order ${i + 1}`} className="w-16 h-16 object-cover rounded-lg" />
+                  ))}
+                </div>
+              )}
               {(order.pickupOrder || order.homeDelivery || order.bagCount > 0) && (
                 <div className="text-[11px] font-semibold text-slate-500">
                   {[order.pickupOrder && 'Pickup', order.homeDelivery && 'Home Delivery', order.bagCount > 0 && `Bags: ${order.bagCount}`]

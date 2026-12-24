@@ -11,6 +11,9 @@ function getIO() {
 function emitOrderUpdate(order, eventType = 'order:updated') {
   if (!ioInstance || !order) return;
 
+  // Photos stay out of live events, which also reach the customer portal
+  const { photos, ...safeOrder } = order;
+
   const payload = {
     eventType,
     orderId: order.orderId,
@@ -18,7 +21,7 @@ function emitOrderUpdate(order, eventType = 'order:updated') {
     paymentStatus: order.paymentStatus,
     remainingPayment: order.remainingPayment,
     customerMobile: order.customerMobile,
-    order,
+    order: safeOrder,
     timestamp: new Date().toISOString(),
   };
 

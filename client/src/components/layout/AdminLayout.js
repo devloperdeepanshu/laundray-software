@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   ClipboardList,
@@ -128,6 +128,9 @@ export default function AdminLayout() {
     navigate('/admin/login');
   };
 
+  // The billing screen takes the whole window: no header, sidebar or bottom nav
+  const fullScreen = useLocation().pathname === '/admin/orders/new';
+
   const formattedDate = now.toLocaleDateString('en-IN', {
     weekday: 'short',
     day: '2-digit',
@@ -142,7 +145,8 @@ export default function AdminLayout() {
   return (
     <div className="min-h-app bg-[#F4F7FB] dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 flex flex-col">
       {/* Global Top Royal Blue Header */}
-      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#0F2557] via-[#173B8F] to-[#1D4ED8] text-white shadow-md safe-pt">
+      {!fullScreen && (
+<header className="sticky top-0 z-30 bg-gradient-to-r from-[#0F2557] via-[#173B8F] to-[#1D4ED8] text-white shadow-md safe-pt">
         <div className="px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
           {/* Left: Brand + Live Date/Time */}
           <div className="flex items-center gap-4 shrink-0">
@@ -280,11 +284,13 @@ export default function AdminLayout() {
           </div>
         </div>
       </header>
+)}
 
       {/* Body Wrapper with Clean Left Sidebar */}
       <div className="flex flex-1 min-w-0">
         {/* Desktop Grouped Sidebar */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-56 lg:shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 justify-between">
+        {!fullScreen && (
+<aside className="hidden lg:flex lg:flex-col lg:w-56 lg:shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 justify-between">
           <div className="p-3.5 space-y-4 overflow-y-auto">
             {/* Staff mini card */}
             <div className="px-3 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 flex items-center gap-2.5">
@@ -332,15 +338,21 @@ export default function AdminLayout() {
             Xpress Laundry OS · Hisar
           </div>
         </aside>
+)}
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 px-4 sm:px-6 py-5 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto">
+        <main
+          className={`flex-1 min-w-0 w-full mx-auto ${
+            fullScreen ? 'px-2 sm:px-3 py-2 safe-pt' : 'px-4 sm:px-6 py-5 pb-24 lg:pb-8 max-w-[1440px]'
+          }`}
+        >
           <Outlet />
         </main>
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 safe-nav-pb">
+      {!fullScreen && (
+<nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 safe-nav-pb">
         <div className="grid grid-cols-5 gap-1 px-1.5 pt-1.5">
           {MOBILE_NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -361,6 +373,7 @@ export default function AdminLayout() {
           ))}
         </div>
       </nav>
+)}
 
       <ServerConfigModal isOpen={serverModalOpen} onClose={() => setServerModalOpen(false)} />
     </div>

@@ -21,8 +21,8 @@ router.get('/overview', requireAuth, async (req, res, next) => {
       recentActivity,
     ] = await Promise.all([
       Customer.countDocuments(),
-      Order.find({ status: { $ne: 'Cancelled' } }).lean(),
-      Order.find().sort({ createdAt: -1 }).limit(8).lean(),
+      Order.find({ status: { $ne: 'Cancelled' } }).select('-photos').lean(),
+      Order.find().select('-photos').sort({ createdAt: -1 }).limit(8).lean(),
       ActivityLog.find().sort({ createdAt: -1 }).limit(12).lean(),
     ]);
 

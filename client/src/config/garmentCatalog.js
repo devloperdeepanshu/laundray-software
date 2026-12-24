@@ -1,12 +1,14 @@
 export const CATALOG_GROUPS = [
-  { id: 'all', label: 'All Items' },
-  { id: 'mens', label: "Men's Wear" },
-  { id: 'womens', label: "Women's Wear" },
+  { id: 'all', label: 'All' },
+  { id: 'bag', label: 'Bag' },
+  { id: 'mens', label: 'Men' },
+  { id: 'womens', label: 'Women' },
   { id: 'kids', label: 'Kids' },
+  { id: 'shoes', label: 'Shoes' },
+  { id: 'toy', label: 'Toy' },
   { id: 'household', label: 'Household' },
-  { id: 'shoes_bags', label: 'Shoes & Bags' },
-  { id: 'other', label: 'Other' },
-  { id: 'steam_kg', label: 'Steam & Per Kg' },
+  { id: 'additional', label: 'Additional Services' },
+  { id: 'other', label: 'Others' },
 ];
 
 export const VISUAL_CATALOG_ITEMS = [
@@ -69,10 +71,12 @@ export const VISUAL_CATALOG_ITEMS = [
 // `kg: true` services can be billed either per kg or per piece.
 // ---------------------------------------------------------------------------
 export const ORDER_SERVICES = [
-  { id: 'Dry Cleaning', label: 'Dry Cleaning', groups: ['mens', 'womens', 'household'], kg: false },
+  { id: 'Dry Cleaning', label: 'Dryclean', groups: ['mens', 'womens', 'household'], kg: false },
   { id: 'Wash & Iron', label: 'Wash & Iron', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 90 },
   { id: 'Wash & Fold', label: 'Wash & Fold', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 60 },
   { id: 'Wash & Steam Iron', label: 'Wash & Steam Iron', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 120 },
+  { id: 'Premium Laundry', label: 'Premium Laundry', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 150 },
+  { id: 'Separate Wash', label: 'Separate Wash', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 100 },
   { id: 'Steam Iron', label: 'Steam Iron', groups: ['mens', 'womens'], kg: false },
   { id: 'Stiffner (Chark)', label: 'Stiffner (Chark)', groups: ['mens', 'womens'], kg: false },
   { id: 'Wet Cleaning', label: 'Wet Cleaning', groups: ['mens', 'womens', 'household'], kg: false },
@@ -112,7 +116,8 @@ export function getServiceGarments(service, priceFor, { kgMode = false } = {}) {
     seen.add(name);
     out.push({
       id: `${entry.id}|${service}${kgMode ? '|kg' : ''}`,
-      group: entry.group,
+      // Bags and shoes are separate categories on screen
+      group: entry.group !== 'shoes_bags' ? entry.group : entry.category === 'Bag / Suitcase' ? 'bag' : 'shoes',
       category: entry.category,
       name,
       serviceType: service,

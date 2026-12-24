@@ -9,7 +9,8 @@ async function syncCustomerStats(customerId) {
 
   const totalOrders = orders.length;
   let totalSpent = 0;
-  let pendingBalance = 0;
+  const customer = await Customer.findById(customerId).select('openingBalance').lean();
+  let pendingBalance = Number(customer?.openingBalance) || 0;
 
   for (const order of orders) {
     totalSpent += Number(order.totalBill) || 0;

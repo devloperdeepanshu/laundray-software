@@ -9,7 +9,6 @@ const { emitOrderUpdate } = require('../utils/realtime');
 const { dispatchOrderWhatsAppNotification } = require('../utils/whatsapp');
 const {
   CLOTHING_CATEGORIES,
-  SERVICE_TYPES,
   ITEM_STATUSES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
@@ -67,6 +66,7 @@ router.get('/', requireAuth, async (req, res, next) => {
 
     const [orders, total] = await Promise.all([
       Order.find(query)
+        .select('-photos')
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -107,6 +107,8 @@ router.post('/', requireAuth, async (req, res, next) => {
       pickupOrder = false,
       homeDelivery = false,
       bagCount = 0,
+      tokenNumber = '',
+      photos = [],
     } = req.body || {};
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -156,7 +158,7 @@ router.post('/', requireAuth, async (req, res, next) => {
     // Validate & normalize clothing items
     const sanitizedItems = items.map((item, idx) => {
       const category = CLOTHING_CATEGORIES.includes(item.category) ? item.category : 'Other';
-      const serviceType = SERVICE_TYPES.includes(item.serviceType) ? item.serviceType : 'Dry Cleaning';
+      const serviceType = String(item.serviceType || '').trim() || 'Dry Cleaning';
       const quantity = Math.max(1, Number(item.quantity) || 1);
       const pricePerItem = Math.max(0, Number(item.pricePerItem) || 0);
       const status = ITEM_STATUSES.includes(item.status) ? item.status : 'Received';
@@ -191,6 +193,10 @@ router.post('/', requireAuth, async (req, res, next) => {
       items: sanitizedItems,
       discount: Math.max(0, Number(discount) || 0),
       extraCharge: Math.max(0, Number(extraCharge) || 0),
+      tokenNumber: String(tokenNumber || '').trim().slice(0, 30),
+      photos: (Array.isArray(photos) ? photos : [])
+        .filter((p) => typeof p === 'string' && p.startsWith('data:image/jpeg;base64,') && p.length < 400000)
+        .slice(0, 4),
       pickupOrder: Boolean(pickupOrder),
       homeDelivery: Boolean(homeDelivery),
       bagCount: Math.max(0, Math.floor(Number(bagCount) || 0)),
@@ -308,7 +314,7 @@ router.put('/:id', requireAuth, async (req, res, next) => {
         category: CLOTHING_CATEGORIES.includes(item.category) ? item.category : 'Other',
         name: String(item.name || '').trim() || `Item #${idx + 1}`,
         quantity: Math.max(1, Number(item.quantity) || 1),
-        serviceType: SERVICE_TYPES.includes(item.serviceType) ? item.serviceType : 'Normal Wash',
+        serviceType: String(item.serviceType || '').trim() || 'Normal Wash',
         pricePerItem: Math.max(0, Number(item.pricePerItem) || 0),
         totalPrice: Math.round(Math.max(1, Number(item.quantity) || 1) * Math.max(0, Number(item.pricePerItem) || 0) * 100) / 100,
         status: ITEM_STATUSES.includes(item.status) ? item.status : 'Received',

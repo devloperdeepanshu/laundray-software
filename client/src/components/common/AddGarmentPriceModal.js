@@ -2,20 +2,19 @@ import React, { useRef, useState } from 'react';
 import { Plus, X, FileUp } from 'lucide-react';
 import Modal from './Modal';
 import { garmentsApi } from '../../services/api';
-import { CATALOG_GROUPS, ORDER_SERVICES } from '../../config/garmentCatalog';
 import { useToast } from '../../context/ToastContext';
 
-const GROUPS = CATALOG_GROUPS.filter((g) => !['all', 'steam_kg'].includes(g.id));
 const INPUT =
   'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold';
 
-const emptyRow = (serviceType, name = '') => ({
+const emptyRow = (serviceType, initial = {}) => ({
   key: Math.random().toString(36).slice(2),
-  name,
+  name: '',
   group: 'mens',
   serviceType,
   unit: 'pc',
   price: '',
+  ...initial,
 });
 
 // Accepts either the id or the visible label, in any letter case
@@ -23,9 +22,21 @@ const match = (list, value, fallback) =>
   list.find((x) => [x.id, x.label].some((v) => v.toLowerCase() === String(value || '').toLowerCase()))?.id ||
   fallback;
 
-export default function AddGarmentPriceModal({ defaultService, defaultName, onClose, onSaved }) {
+export default function AddGarmentPriceModal({
+  defaultService,
+  initial,
+  groups,
+  services,
+  garmentNames,
+  onClose,
+  onSaved,
+}) {
+  const [extraGroups, setExtraGroups] = useState([]);
+  const [extraServices, setExtraServices] = useState([]);
+  const groupOptions = [...groups.filter((g) => g.id !== 'all'), ...extraGroups];
+  const serviceOptions = [...services, ...extraServices];
   const { showToast } = useToast();
-  const [rows, setRows] = useState(() => [emptyRow(defaultService, defaultName)]);
+  const [rows, setRows] = useState(() => [emptyRow(defaultService, initial)]);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef(null);
 
@@ -43,8 +54,8 @@ export default function AddGarmentPriceModal({ defaultService, defaultName, onCl
       .map((line) => line.split(',').map((c) => c.trim()))
       .filter(([name, , , , price]) => name && price && !Number.isNaN(Number(price)))
       .map(([name, group, service, unit, price]) => ({
-        ...emptyRow(match(ORDER_SERVICES, service, defaultService), name),
-        group: match(GROUPS, group, 'other'),
+        ...emptyRow(match(serviceOptions, service, service || defaultService), { name }),
+        group: match(groupOptions, group, group || 'other'),
         unit: /^k/i.test(unit) ? 'kg' : 'pc',
         price,
       }));
@@ -70,14 +81,28 @@ export default function AddGarmentPriceModal({ defaultService, defaultName, onCl
   };
 
   const selects = [
-    ['group', 'Category', GROUPS],
-    ['serviceType', 'Service', ORDER_SERVICES],
+    ['group', 'Category', groupOptions, setExtraGroups],
+    ['serviceType', 'Service', serviceOptions, setExtraServices],
     ['unit', 'Unit', [{ id: 'pc', label: 'Quantity' }, { id: 'kg', label: 'Kilogram' }]],
   ];
+
+  // "+" beside a dropdown: type a new name and it is selected for that row
+  const addOption = (row, field, label, options, setExtra) => {
+    const value = window.prompt(`New ${label.toLowerCase()} name`)?.trim().slice(0, 40);
+    if (!value) return;
+    const existing = options.find((o) => o.label.toLowerCase() === value.toLowerCase());
+    if (!existing) setExtra((prev) => [...prev, { id: value, label: value }]);
+    setField(row.key, field, existing ? existing.id : value);
+  };
 
   return (
     <Modal isOpen onClose={onClose} title="Add Garment Price" maxWidth="max-w-4xl">
       <form onSubmit={handleSave} className="space-y-3">
+        <datalist id="garment-names">
+          {garmentNames.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setRows((p) => [...p, emptyRow(defaultService)])} className="px-3 py-2 rounded-full border border-blue-600 text-blue-600 text-xs font-bold inline-flex items-center gap-1">
             <Plus className="w-3.5 h-3.5" /> Add row
@@ -92,14 +117,21 @@ export default function AddGarmentPriceModal({ defaultService, defaultName, onCl
         </div>
 
         {rows.map((row) => (
-          <div key={row.key} className="grid grid-cols-2 sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] gap-2 items-center pb-2 border-b border-slate-100 dark:border-slate-800">
-            <input required aria-label="Garment" placeholder="Garment" value={row.name} onChange={(e) => setField(row.key, 'name', e.target.value)} className={INPUT} />
-            {selects.map(([field, label, options]) => (
-              <select key={field} aria-label={label} value={row[field]} onChange={(e) => setField(row.key, field, e.target.value)} className={INPUT}>
-                {options.map((o) => (
-                  <option key={o.id} value={o.id}>{o.label}</option>
-                ))}
-              </select>
+          <div key={row.key} className="grid grid-cols-2 sm:grid-cols-[2fr_1.3fr_1.3fr_1fr_1fr_auto] gap-2 items-center pb-2 border-b border-slate-100 dark:border-slate-800">
+            <input required list="garment-names" aria-label="Garment" placeholder="Garment" value={row.name} onChange={(e) => setField(row.key, 'name', e.target.value)} className={INPUT} />
+            {selects.map(([field, label, options, setExtra]) => (
+              <div key={field} className="flex gap-1">
+                <select aria-label={label} value={row[field]} onChange={(e) => setField(row.key, field, e.target.value)} className={INPUT}>
+                  {options.map((o) => (
+                    <option key={o.id} value={o.id}>{o.label}</option>
+                  ))}
+                </select>
+                {setExtra && (
+                  <button type="button" aria-label={`Add ${label}`} onClick={() => addOption(row, field, label, options, setExtra)} className="px-1 text-blue-600">
+                    <Plus className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             ))}
             <input required type="number" min="0" step="any" aria-label="Price" placeholder="Price" value={row.price} onChange={(e) => setField(row.key, 'price', e.target.value)} className={INPUT} />
             <button type="button" aria-label="Remove row" onClick={() => setRows((p) => p.filter((r) => r.key !== row.key))} className="p-2 text-rose-500 justify-self-end">

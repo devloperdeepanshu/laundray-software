@@ -36,6 +36,11 @@ const CustomerSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    whatsappNumber: { type: String, trim: true, default: '' },
+    source: { type: String, trim: true, default: '' },
+    // Percent taken off every new order for this customer
+    permanentDiscount: { type: Number, default: 0, min: 0, max: 100 },
+    openingBalance: { type: Number, default: 0, min: 0 },
     totalOrders: {
       type: Number,
       default: 0,
