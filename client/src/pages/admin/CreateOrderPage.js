@@ -1,31 +1,29 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  ChevronLeft,
-  Search,
-  UserPlus,
-  UserCheck,
-  Plus,
-  Minus,
-  Trash2,
-  ShoppingBag,
-  Sparkles,
-  Check,
-  Zap,
-} from 'lucide-react';
+import { ChevronLeft, Search, User, Plus, Minus, Trash2, Pencil, Check, X } from 'lucide-react';
 import { customersApi, ordersApi, garmentsApi } from '../../services/api';
-import {
-  SERVICE_TYPES,
-  PAYMENT_METHODS,
-  getSuggestedPrice,
-  formatCurrency,
-} from '../../config/constants';
+import { getSuggestedPrice, formatCurrency } from '../../config/constants';
 import { ORDER_SERVICES, CATALOG_GROUPS, KG_CATEGORY, getServiceGarments } from '../../config/garmentCatalog';
 import GarmentVisual from '../../components/common/GarmentVisual';
 import AddGarmentPriceModal from '../../components/common/AddGarmentPriceModal';
 import Modal from '../../components/common/Modal';
 import { useToast } from '../../context/ToastContext';
+
+const PANEL = 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl';
+const FIELD =
+  'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white';
+const LABEL = 'block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1';
+const chip = (active) =>
+  `px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border ${
+    active
+      ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+      : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+  }`;
+
+// yyyy-mm-ddThh:mm in the shop's local time, for date inputs
+const localStamp = (date = new Date()) =>
+  new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const daysFromNow = (days) => localStamp(new Date(Date.now() + days * 86400000)).slice(0, 10);
 
 function makeCartRow({ catalogId = null, category, name, serviceType, pricePerItem, quantity = 1 }) {
   return {
@@ -46,58 +44,43 @@ export default function CreateOrderPage() {
   const [searchParams] = useSearchParams();
   const { showToast } = useToast();
 
-  // Customer selection state
-  const [customerMode, setCustomerMode] = useState('existing'); // 'existing' | 'new'
   const [custQuery, setCustQuery] = useState('');
   const [custResults, setCustResults] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
-  const [newCustomer, setNewCustomer] = useState({ name: '', mobile: '', address: '' });
+  const [customerDraft, setCustomerDraft] = useState(null);
+  const [savingCustomer, setSavingCustomer] = useState(false);
 
-  // Visual Catalog state
-  const [activeService, setActiveService] = useState(ORDER_SERVICES[0].id);
-  // Weight entry popup: null when closed
-  const [kgDraft, setKgDraft] = useState(null);
+  const [activeService, setActiveService] = useState('all');
   const [activeGroup, setActiveGroup] = useState('all');
   const [itemSearch, setItemSearch] = useState('');
-  // Items saved by the shop in the database
   const [savedGarments, setSavedGarments] = useState([]);
   const [priceModalOpen, setPriceModalOpen] = useState(false);
-
-  // Cart items (starts empty or user taps items to add effortlessly)
+  // Weight entry popup: null when closed
+  const [kgDraft, setKgDraft] = useState(null);
   const [items, setItems] = useState([]);
 
-  // Schedule & Billing
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const defaultDeliveryStr = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
-  const [receivedDate] = useState(todayStr);
-  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState(defaultDeliveryStr);
-  const [deliveryDaysPreset, setDeliveryDaysPreset] = useState(2);
-  const [specialInstructions, setSpecialInstructions] = useState('');
-
-  const [discount, setDiscount] = useState(0);
-  const [advancePayment, setAdvancePayment] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState('Cash');
-  const [extraCharge, setExtraCharge] = useState(0);
+  const [receivedDate, setReceivedDate] = useState(() => localStamp());
+  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState(() => daysFromNow(2));
   const [pickupOrder, setPickupOrder] = useState(false);
   const [homeDelivery, setHomeDelivery] = useState(false);
+  const [expressDelivery, setExpressDelivery] = useState(false);
   const [bagGiven, setBagGiven] = useState(false);
   const [bagCount, setBagCount] = useState(1);
+
+  const [discount, setDiscount] = useState('');
+  const [extraCharge, setExtraCharge] = useState('');
+  const [payMode, setPayMode] = useState('later'); // 'later' | 'Cash' | 'Online'
+  const [paidAmount, setPaidAmount] = useState(''); // blank means full amount
+  const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Preload customer if ?customerId= passed
   useEffect(() => {
-    const preselectedId = searchParams.get('customerId');
-    if (preselectedId) {
-      customersApi
-        .getById(preselectedId)
-        .then((res) => {
-          if (res.customer) {
-            setSelectedCustomer(res.customer);
-            setCustomerMode('existing');
-          }
-        })
-        .catch(() => {});
-    }
+    const id = searchParams.get('customerId');
+    if (!id) return;
+    customersApi
+      .getById(id)
+      .then((res) => res.customer && setSelectedCustomer(res.customer))
+      .catch(() => {});
   }, [searchParams]);
 
   useEffect(() => {
@@ -107,9 +90,11 @@ export default function CreateOrderPage() {
       .catch(() => showToast('Could not load your saved items.', 'error'));
   }, [showToast]);
 
-  // Search existing customers
   useEffect(() => {
-    if (customerMode !== 'existing') return undefined;
+    if (!custQuery.trim()) {
+      setCustResults([]);
+      return undefined;
+    }
     const timer = setTimeout(() => {
       customersApi
         .list({ search: custQuery, limit: 6 })
@@ -117,31 +102,40 @@ export default function CreateOrderPage() {
         .catch(() => {});
     }, 200);
     return () => clearTimeout(timer);
-  }, [custQuery, customerMode]);
-
-  const serviceDef = ORDER_SERVICES.find((x) => x.id === activeService) || ORDER_SERVICES[0];
+  }, [custQuery]);
 
   // Built-in garments plus saved ones; a saved item replaces a built-in of the same name
   const serviceGarments = useMemo(() => {
-    const saved = savedGarments
-      .filter((g) => g.serviceType === activeService)
-      .map((g) => ({
-        id: `db-${g._id}`,
-        group: g.group,
-        category: g.unit === 'kg' ? KG_CATEGORY : 'Other',
-        name: g.name,
-        serviceType: g.serviceType,
-        pricePerItem: g.price,
-        unit: g.unit,
-      }));
-    const names = new Set(saved.map((g) => g.name.toLowerCase()));
-    const builtIn = serviceDef.kg
-      ? []
-      : getServiceGarments(activeService, getSuggestedPrice).filter(
-          (g) => !names.has(g.name.toLowerCase())
-        );
-    return [...saved, ...builtIn];
-  }, [activeService, serviceDef.kg, savedGarments]);
+    const services = ORDER_SERVICES.filter((x) => activeService === 'all' || x.id === activeService);
+    return services.flatMap((service) => {
+      const saved = savedGarments
+        .filter((g) => g.serviceType === service.id)
+        .map((g) => ({
+          id: `db-${g._id}`,
+          group: g.group,
+          category: g.unit === 'kg' ? KG_CATEGORY : 'Other',
+          name: g.name,
+          serviceType: g.serviceType,
+          pricePerItem: g.price,
+          unit: g.unit,
+        }));
+      const builtIn = service.kg
+        ? [
+            {
+              id: `kg-${service.id}`,
+              group: 'all',
+              category: KG_CATEGORY,
+              name: 'Clothes',
+              serviceType: service.id,
+              pricePerItem: service.kgRate,
+              unit: 'kg',
+            },
+          ]
+        : getServiceGarments(service.id, getSuggestedPrice);
+      const names = new Set(saved.map((g) => g.name.toLowerCase()));
+      return [...saved, ...builtIn.filter((g) => !names.has(g.name.toLowerCase()))];
+    });
+  }, [activeService, savedGarments]);
 
   const filteredCatalog = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
@@ -152,41 +146,37 @@ export default function CreateOrderPage() {
     );
   }, [serviceGarments, activeGroup, itemSearch]);
 
+  const kgService = kgDraft?.service;
+  const breakdownGarments = useMemo(
+    () => (kgService ? getServiceGarments(kgService, getSuggestedPrice) : []),
+    [kgService]
+  );
+
   const handleGarmentsSaved = (saved) => {
     const ids = new Set(saved.map((g) => g._id));
     setSavedGarments((prev) => [...saved, ...prev.filter((g) => !ids.has(g._id))]);
     setPriceModalOpen(false);
-    // Jump to the new item so it can be tapped straight away
     setActiveService(saved[0].serviceType);
     setActiveGroup('all');
     setItemSearch(saved.length === 1 ? saved[0].name : '');
   };
 
-  // Every garment that can be counted inside a weight line
-  const breakdownGarments = useMemo(
-    () => (serviceDef.kg ? getServiceGarments(activeService, getSuggestedPrice) : []),
-    [activeService, serviceDef.kg]
-  );
-
-  const handleSelectService = (id) => {
-    setActiveService(id);
-    setActiveGroup('all');
-    setItemSearch('');
-  };
-
-  // Pass a cart row to edit it, or nothing to add a new weight line
-  const openKgModal = (row, entry) => {
-    setKgDraft(
-      row
-        ? {
-            id: row.id,
-            weight: row.quantity,
-            name: row.name,
-            rate: row.pricePerItem,
-            counts: Object.fromEntries((row.breakdown || []).map((b) => [b.name, b.qty])),
-          }
-        : { id: null, name: entry?.name, weight: '', rate: entry?.pricePerItem ?? serviceDef.kgRate, counts: {} }
+  const kgLineName = (entry) =>
+    entry.id.startsWith('kg-') ? `${entry.serviceType} (Per Kg)` : entry.name;
+  const findKgLine = (entry) =>
+    items.find(
+      (i) => i.unit === 'kg' && i.serviceType === entry.serviceType && i.name === kgLineName(entry)
     );
+
+  const openKgModal = (row, entry) => {
+    setKgDraft({
+      id: row?.id || null,
+      service: row?.serviceType || entry.serviceType,
+      name: row?.name || kgLineName(entry),
+      weight: row?.quantity ?? '',
+      rate: row?.pricePerItem ?? entry.pricePerItem,
+      counts: Object.fromEntries((row?.breakdown || []).map((b) => [b.name, b.qty])),
+    });
   };
 
   const changeKgCount = (name, delta) =>
@@ -217,8 +207,8 @@ export default function CreateOrderPage() {
             {
               ...makeCartRow({
                 category: KG_CATEGORY,
-                name: kgDraft.name || `${activeService} (Per Kg)`,
-                serviceType: activeService,
+                name: kgDraft.name,
+                serviceType: kgDraft.service,
                 pricePerItem: data.pricePerItem,
               }),
               ...data,
@@ -230,159 +220,95 @@ export default function CreateOrderPage() {
   };
 
   const getCatalogQty = (catalogId) =>
-    items
-      .filter((i) => i.catalogId === catalogId)
-      .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
+    items.filter((i) => i.catalogId === catalogId).reduce((sum, i) => sum + i.quantity, 0);
 
-  const handleAddCatalogItem = (entry) => {
-    if (entry.unit === 'kg') {
-      openKgModal(null, entry);
-      return;
-    }
-    setItems((prev) => {
-      const existingIdx = prev.findIndex(
-        (i) => i.catalogId === entry.id && i.serviceType === entry.serviceType
-      );
-      if (existingIdx >= 0) {
-        return prev.map((row, idx) =>
-          idx === existingIdx ? { ...row, quantity: Number(row.quantity) + 1 } : row
-        );
-      }
-      return [
-        ...prev,
-        makeCartRow({
-          catalogId: entry.id,
-          category: entry.category,
-          name: entry.name,
-          serviceType: entry.serviceType,
-          pricePerItem: entry.pricePerItem,
-        }),
-      ];
-    });
-  };
+  const addCatalogItem = (entry) =>
+    setItems((prev) =>
+      prev.some((i) => i.catalogId === entry.id)
+        ? prev.map((i) => (i.catalogId === entry.id ? { ...i, quantity: i.quantity + 1 } : i))
+        : [
+            ...prev,
+            makeCartRow({
+              catalogId: entry.id,
+              category: entry.category,
+              name: entry.name,
+              serviceType: entry.serviceType,
+              pricePerItem: entry.pricePerItem,
+            }),
+          ]
+    );
 
-  const handleDecrementCatalogItem = (catalogId) => {
-    setItems((prev) => {
-      const idx = prev.findIndex((i) => i.catalogId === catalogId);
-      if (idx < 0) return prev;
-      const target = prev[idx];
-      if (target.quantity <= 1) {
-        return prev.filter((_, i) => i !== idx);
-      }
-      return prev.map((row, i) =>
-        i === idx ? { ...row, quantity: Number(row.quantity) - 1 } : row
-      );
-    });
-  };
-
-  const handleCartQty = (id, delta) => {
+  const removeCatalogItem = (catalogId) =>
     setItems((prev) =>
       prev
-        .map((row) => {
-          if (row.id !== id) return row;
-          // kg lines move in 0.5 kg steps and never drop below 1 kg via the stepper
-          if (row.unit === 'kg' && delta > -row.quantity) {
-            return { ...row, quantity: Math.max(1, Number(row.quantity) + delta * 0.5) };
-          }
-          return { ...row, quantity: Number(row.quantity) + delta };
-        })
-        .filter((row) => row.quantity > 0)
+        .map((i) => (i.catalogId === catalogId ? { ...i, quantity: i.quantity - 1 } : i))
+        .filter((i) => i.quantity > 0)
     );
+
+  const setRowPrice = (id, value) =>
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, pricePerItem: value } : i)));
+
+  const toggleExpress = (checked) => {
+    setExpressDelivery(checked);
+    setExpectedDeliveryDate(daysFromNow(checked ? 1 : 2));
   };
 
-  const handleCartField = (id, field, value) => {
-    setItems((prev) =>
-      prev.map((row) => {
-        if (row.id !== id) return row;
-        const updated = { ...row, [field]: value };
-        if (field === 'serviceType') {
-          updated.pricePerItem = getSuggestedPrice(row.category, value);
-        }
-        return updated;
-      })
-    );
-  };
-
-  const selectTurnaround = (days) => {
-    setDeliveryDaysPreset(days);
-    setExpectedDeliveryDate(
-      new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
-    );
+  const handleSaveCustomer = async (e) => {
+    e.preventDefault();
+    setSavingCustomer(true);
+    try {
+      const res = await customersApi.create(customerDraft);
+      setSelectedCustomer(res.customer);
+      setCustomerDraft(null);
+      setCustQuery('');
+      showToast('Customer added!');
+    } catch (err) {
+      showToast(err.message || 'Could not add customer.', 'error');
+    } finally {
+      setSavingCustomer(false);
+    }
   };
 
   const piecesIn = (i) =>
-    i.unit === 'kg'
-      ? (i.breakdown || []).reduce((n, b) => n + b.qty, 0)
-      : Number(i.quantity) || 0;
+    i.unit === 'kg' ? (i.breakdown || []).reduce((n, b) => n + b.qty, 0) : i.quantity;
   const totalPieces = items.reduce((sum, i) => sum + piecesIn(i), 0);
-  // Cart rows grouped into one slot per service (Wash & Iron, Dry Cleaning, ...)
-  const groupedCartRows = useMemo(() => {
-    const order = ORDER_SERVICES.map((x) => x.id);
-    const rank = (svc) => (order.indexOf(svc) === -1 ? order.length : order.indexOf(svc));
-    const sorted = [...items].sort((a, b) => rank(a.serviceType) - rank(b.serviceType));
-    const stats = {};
-    sorted.forEach((i) => {
-      const g = (stats[i.serviceType] = stats[i.serviceType] || { pcs: 0, kg: 0, total: 0 });
-      if (i.unit === 'kg') g.kg += Number(i.quantity) || 0;
-      g.pcs += piecesIn(i);
-      g.total += (Number(i.quantity) || 0) * (Number(i.pricePerItem) || 0);
-    });
-    const seen = new Set();
-    return sorted.map((item) => {
-      let header = null;
-      if (!seen.has(item.serviceType)) {
-        seen.add(item.serviceType);
-        const g = stats[item.serviceType];
-        header = {
-          service: item.serviceType,
-          total: g.total,
-          summary: [g.pcs ? `${g.pcs} pcs` : '', g.kg ? `${g.kg} kg` : ''].filter(Boolean).join(' + '),
-        };
-      }
-      return { item, header };
-    });
-  }, [items]);
-  const totalKg = items.reduce((sum, i) => sum + (i.unit === 'kg' ? Number(i.quantity) || 0 : 0), 0);
-  const subtotal = items.reduce(
-    (sum, item) => sum + (Number(item.quantity) || 1) * (Number(item.pricePerItem) || 0),
-    0
-  );
+  const lineTotal = (i) => i.quantity * (Number(i.pricePerItem) || 0);
+  const subtotal = items.reduce((sum, i) => sum + lineTotal(i), 0);
   const cleanDiscount = Math.max(0, Math.min(subtotal, Number(discount) || 0));
   const cleanCharge = Math.max(0, Number(extraCharge) || 0);
   const totalBill = Math.max(0, subtotal - cleanDiscount + cleanCharge);
-  const cleanAdvance = Math.max(0, Math.min(totalBill, Number(advancePayment) || 0));
-  const remainingPayment = Math.max(0, totalBill - cleanAdvance);
+  const paid =
+    payMode === 'later'
+      ? 0
+      : Math.max(0, Math.min(totalBill, paidAmount === '' ? totalBill : Number(paidAmount) || 0));
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (customerMode === 'existing' && !selectedCustomer) {
-      showToast('Please tap a customer or switch to "New Customer".', 'error');
-      return;
-    }
-    if (customerMode === 'new' && (!newCustomer.name.trim() || !newCustomer.mobile.trim())) {
-      showToast('Please enter the new customer name and mobile number.', 'error');
+  const handleBookOrder = async () => {
+    if (!selectedCustomer) {
+      showToast('Select a customer, or press + to add one.', 'error');
       return;
     }
     if (items.length === 0) {
-      showToast('Please tap at least one garment item to add to the order.', 'error');
+      showToast('Please add at least one garment.', 'error');
+      return;
+    }
+    if (!expectedDeliveryDate || !receivedDate) {
+      showToast('Please set the order and delivery dates.', 'error');
       return;
     }
 
     setSubmitting(true);
     try {
-      const payload = {
-        customerId: customerMode === 'existing' ? selectedCustomer.customerId : undefined,
-        customerName: customerMode === 'new' ? newCustomer.name : selectedCustomer.name,
-        customerMobile: customerMode === 'new' ? newCustomer.mobile : selectedCustomer.mobile,
-        customerAddress: customerMode === 'new' ? newCustomer.address : undefined,
-        receivedDate,
+      const res = await ordersApi.create({
+        customerId: selectedCustomer.customerId,
+        customerName: selectedCustomer.name,
+        customerMobile: selectedCustomer.mobile,
+        receivedDate: new Date(receivedDate).toISOString(),
         expectedDeliveryDate,
-        specialInstructions,
+        specialInstructions: [expressDelivery && 'EXPRESS', remarks.trim()].filter(Boolean).join(' - '),
         discount: cleanDiscount,
-        advancePayment: cleanAdvance,
-        paymentMethod,
         extraCharge: cleanCharge,
+        advancePayment: paid,
+        paymentMethod: payMode === 'later' ? 'Cash' : payMode,
         pickupOrder,
         homeDelivery,
         bagCount: bagGiven ? Math.max(1, Number(bagCount) || 1) : 0,
@@ -391,20 +317,16 @@ export default function CreateOrderPage() {
           breakdown,
           category,
           name,
-          quantity: Number(quantity) || 1,
+          quantity,
           serviceType,
           pricePerItem: Number(pricePerItem) || 0,
           status,
           notes,
         })),
-      };
-
-      const res = await ordersApi.create(payload);
-      if (res.whatsappNotification?.autoSent) {
-        showToast(`Order ${res.order.orderId} created & WhatsApp sent!`);
-      } else {
-        showToast(`Order ${res.order.orderId} created!`);
-      }
+      });
+      showToast(
+        `Order ${res.order.orderId} created${res.whatsappNotification?.autoSent ? ' & WhatsApp sent' : ''}!`
+      );
       navigate(`/admin/orders/${res.order.orderId}?printTags=1`);
     } catch (err) {
       showToast(err.message || 'Failed to create order.', 'error');
@@ -415,664 +337,346 @@ export default function CreateOrderPage() {
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <button
-            type="button"
-            onClick={() => navigate('/admin/orders')}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-blue-600 mb-1"
-          >
-            <ChevronLeft className="w-4 h-4" /> Back to Orders
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => navigate('/admin/orders')} aria-label="Back to orders" className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <ChevronLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Quick Order Entry
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Select customer, tap garment cards to add, and confirm bill
-          </p>
-        </div>
-      </div>
-
-      {/* Step 1: Compact Customer Picker */}
-      <section className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 border border-slate-100 dark:border-slate-800 shadow-soft space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-            1. Select Customer
-          </h2>
-          <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 self-start">
-            <button
-              type="button"
-              onClick={() => setCustomerMode('existing')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                customerMode === 'existing'
-                  ? 'bg-white dark:bg-slate-900 text-[#0F2557] dark:text-white shadow-sm'
-                  : 'text-slate-500'
-              }`}
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              Existing
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCustomerMode('new');
-                setSelectedCustomer(null);
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                customerMode === 'new'
-                  ? 'bg-white dark:bg-slate-900 text-[#0F2557] dark:text-white shadow-sm'
-                  : 'text-slate-500'
-              }`}
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              New Walk-In
-            </button>
-          </div>
+          <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">Order &amp; Billing</h1>
         </div>
 
-        {customerMode === 'existing' ? (
-          selectedCustomer ? (
-            <div className="p-3.5 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#0F2557] text-white font-extrabold flex items-center justify-center shrink-0">
-                  {selectedCustomer.name?.[0]?.toUpperCase() || 'C'}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-sm text-slate-900 dark:text-white truncate">
-                      {selectedCustomer.name}
-                    </span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">
-                      {selectedCustomer.customerId}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    {selectedCustomer.mobile} · {selectedCustomer.totalOrders || 0} orders
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCustomer(null)}
-                className="text-xs font-bold text-blue-600 dark:text-sky-400 hover:underline shrink-0"
-              >
-                Change
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={custQuery}
-                  onChange={(e) => setCustQuery(e.target.value)}
-                  placeholder="Type mobile number or customer name..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {custResults.map((c) => (
-                  <button
-                    key={c._id}
-                    type="button"
-                    onClick={() => setSelectedCustomer(c)}
-                    className="text-left p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-slate-800 transition-all flex items-center gap-2.5"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-sky-300 font-bold text-xs flex items-center justify-center shrink-0">
-                      {c.name?.[0]?.toUpperCase() || 'C'}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                        {c.name}
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        {c.mobile}
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="text"
-              value={newCustomer.name}
-              onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })}
-              placeholder="Customer Name *"
-              className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              required
-            />
-            <input
-              type="tel"
-              value={newCustomer.mobile}
-              onChange={(e) => setNewCustomer({ ...newCustomer, mobile: e.target.value })}
-              placeholder="Mobile Number *"
-              className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              required
-            />
-            <input
-              type="text"
-              value={newCustomer.address}
-              onChange={(e) => setNewCustomer({ ...newCustomer, address: e.target.value })}
-              placeholder="Address (Optional)"
-              className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-        )}
-      </section>
-
-      {/* Main Split: Visual Garment Picker (Left) + Order Cart & Checkout (Right) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        {/* Visual Catalog Grid */}
-        <section className="xl:col-span-7 bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 border border-slate-100 dark:border-slate-800 shadow-soft space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                2. Select Service &amp; Items
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                First pick the service, then tap garments to add
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPriceModalOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 text-xs font-bold text-slate-700 dark:text-slate-200 self-start"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add Item
-            </button>
-          </div>
-
-          {/* Search + Category Pills */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={itemSearch}
-              onChange={(e) => setItemSearch(e.target.value)}
-              placeholder="Search garment in this service..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          {/* Step A: pick the service first */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {ORDER_SERVICES.map((srv) => (
-              <button
-                key={srv.id}
-                type="button"
-                onClick={() => handleSelectService(srv.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                  activeService === srv.id
-                    ? 'bg-[#0F2557] text-white dark:bg-blue-600 shadow-sm'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                {srv.label}
-              </button>
-            ))}
-          </div>
-
-          {serviceDef.kg ? (
-            <button
-              type="button"
-              onClick={() => openKgModal()}
-              className="w-full p-5 rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/60 dark:bg-blue-950/20 flex items-center justify-between gap-3 text-left"
-            >
-              <div>
-                <div className="text-sm font-extrabold text-slate-900 dark:text-white">Clothes · {serviceDef.label}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">₹{serviceDef.kgRate} per kg · garment count optional</div>
-              </div>
-              <span className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shrink-0">Add KG</span>
-            </button>
-          ) : (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              {CATALOG_GROUPS.filter((g) => g.id === 'all' || serviceGarments.some((x) => x.group === g.id)).map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => setActiveGroup(g.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${
-                    activeGroup === g.id
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {g.label}
+        {/* Top bar: customer | delivery options | dates */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3">
+          <section className={`${PANEL} p-3 xl:col-span-4`}>
+            <span className={LABEL}>Customer</span>
+            {selectedCustomer ? (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/40">
+                <User className="w-4 h-4 text-blue-600 shrink-0" />
+                <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                  {selectedCustomer.name} · {selectedCustomer.mobile}
+                </span>
+                <button type="button" onClick={() => setSelectedCustomer(null)} aria-label="Change customer" className="ml-auto text-slate-500">
+                  <X className="w-4 h-4" />
                 </button>
-              ))}
-            </div>
-          )}
-
-          {filteredCatalog.length === 0 && itemSearch.trim() && (
-            <button
-              type="button"
-              onClick={() => setPriceModalOpen(true)}
-              className="w-full py-4 rounded-2xl border border-dashed border-blue-400 text-xs font-bold text-blue-600 dark:text-sky-400"
-            >
-              "{itemSearch.trim()}" not found · Add it
-            </button>
-          )}
-
-          {/* Garment Photo/Illustration Cards Grid */}
-          <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[540px] overflow-y-auto pr-1`}>
-            {filteredCatalog.map((entry) => {
-              const qty = getCatalogQty(entry.id);
-              return (
-                <div
-                  key={entry.id}
-                  onClick={() => {
-                    if (qty === 0) handleAddCatalogItem(entry);
-                  }}
-                  className={`rounded-2xl p-3 border transition-all flex flex-col justify-between gap-2.5 cursor-pointer select-none ${
-                    qty > 0
-                      ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 shadow-sm'
-                      : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-blue-300'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <GarmentVisual category={entry.category} size="md" />
-                    <span className="text-xs font-extrabold text-[#0F2557] dark:text-sky-300 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-lg border border-slate-200/80 dark:border-slate-700">
-                      ₹{entry.pricePerItem}
-                    </span>
-                  </div>
-
-                  <div>
-                    <div className="font-bold text-xs text-slate-900 dark:text-white leading-snug line-clamp-2">
-                      {entry.name}
-                    </div>
-                    <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                      {entry.unit === 'kg' ? 'Per kg' : entry.serviceType}
-                    </div>
-                  </div>
-
-                  {qty > 0 ? (
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex items-center justify-between bg-[#0F2557] text-white rounded-xl px-1.5 py-1"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleDecrementCatalogItem(entry.id)}
-                        className="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center"
-                        aria-label="Decrease"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="text-xs font-extrabold">{qty}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleAddCatalogItem(entry)}
-                        className="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center"
-                        aria-label="Increase"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleAddCatalogItem(entry);
-                      }}
-                      className="w-full py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-blue-600 hover:text-white hover:border-blue-600 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors inline-flex items-center justify-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Add
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Right Side: Live Cart & Checkout */}
-        <section className="xl:col-span-5 space-y-4">
-          {/* Selected Items Cart */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 border border-slate-100 dark:border-slate-800 shadow-soft space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <ShoppingBag className="w-4 h-4 text-blue-600" />
-                3. Order Summary ({totalPieces} pcs{totalKg > 0 ? ` · ${totalKg} kg` : ''})
-              </h2>
-              {items.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setItems([])}
-                  className="text-xs font-bold text-rose-500 hover:underline"
-                >
-                  Clear All
-                </button>
-              )}
-            </div>
-
-            {items.length === 0 ? (
-              <div className="py-8 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  No garments added yet. Tap any item card on the left!
-                </p>
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-                <AnimatePresence>
-                  {groupedCartRows.flatMap(({ item, header }) => [
-                    header ? (
-                      <div
-                        key={`hdr-${header.service}`}
-                        className="flex items-center justify-between gap-2 pt-1 first:pt-0 px-1"
+              <div className="relative">
+                <div className="flex gap-2">
+                  <input value={custQuery} onChange={(e) => setCustQuery(e.target.value)} placeholder="Search name or phone" className={FIELD} />
+                  <button
+                    type="button"
+                    aria-label="Add customer"
+                    onClick={() => {
+                      const isPhone = /^[\d+\s-]+$/.test(custQuery);
+                      setCustomerDraft({ name: isPhone ? '' : custQuery, mobile: isPhone ? custQuery : '', address: '' });
+                    }}
+                    className="px-3 rounded-xl bg-[#1D4ED8] text-white shrink-0"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+                {custResults.length > 0 && (
+                  <div className={`${PANEL} absolute z-20 inset-x-0 mt-1 shadow-lg max-h-60 overflow-y-auto`}>
+                    {custResults.map((c) => (
+                      <button
+                        key={c._id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCustomer(c);
+                          setCustQuery('');
+                        }}
+                        className="w-full text-left px-3 py-2 text-xs hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white"
                       >
-                        <span className="text-[11px] font-extrabold uppercase tracking-wide text-[#0F2557] dark:text-sky-300">
-                          {header.service}
-                        </span>
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          {header.summary} · {formatCurrency(header.total)}
-                        </span>
-                      </div>
-                    ) : null,
-                    <motion.div
-                      key={item.id}
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.96 }}
-                      className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <GarmentVisual category={item.category} size="sm" />
-                          <div className="min-w-0">
-                            <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                              {item.name}
-                            </div>
-                            {item.unit === 'kg' ? (
-                              <button
-                                type="button"
-                                onClick={() => { setActiveService(item.serviceType); openKgModal(item); }}
-                                className="mt-0.5 text-[11px] font-bold text-blue-600 dark:text-sky-400 text-left"
-                              >
-                                Edit KG
-                                {item.breakdown?.length ? ` · ${item.breakdown.map((b) => `${b.name} × ${b.qty}`).join(', ')}` : ''}
-                              </button>
-                            ) : (
-                            <select
-                              value={item.serviceType}
-                              onChange={(e) => handleCartField(item.id, 'serviceType', e.target.value)}
-                              className="mt-0.5 text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-0.5"
-                            >
-                              {SERVICE_TYPES.map((srv) => (
-                                <option key={srv} value={srv}>
-                                  {srv}
-                                </option>
-                              ))}
-                            </select>
-                            )}
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleCartQty(item.id, -item.quantity)}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50"
-                          aria-label="Remove item"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-slate-500">₹</span>
-                          <input
-                            type="number"
-                            min="0"
-                            value={item.pricePerItem}
-                            onChange={(e) =>
-                              handleCartField(item.id, 'pricePerItem', e.target.value)
-                            }
-                            className="w-16 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold"
-                          />
-                        </div>
-
-                        <div className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-0.5">
-                          <button
-                            type="button"
-                            onClick={() => handleCartQty(item.id, -1)}
-                            className="w-6 h-6 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
-                          >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          <span className="w-6 text-center text-xs font-extrabold">
-                            {item.quantity}{item.unit === 'kg' ? ' kg' : ''}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCartQty(item.id, 1)}
-                            className="w-6 h-6 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
-                        </div>
-
-                        <div className="text-xs font-extrabold text-slate-900 dark:text-white min-w-[54px] text-right">
-                          {formatCurrency(item.quantity * item.pricePerItem)}
-                        </div>
-                      </div>
-                    </motion.div>,
-                  ])}
-                </AnimatePresence>
+                        <b>{c.name}</b> · {c.mobile}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
-          </div>
+          </section>
 
-          {/* Delivery & Payment Box */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 border border-slate-100 dark:border-slate-800 shadow-soft space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
-                Delivery Speed
-              </label>
-              <div className="grid grid-cols-3 gap-2 mb-2.5">
-                {[
-                  { label: '24h Express', days: 1, icon: Zap },
-                  { label: '2 Days', days: 2 },
-                  { label: '3 Days', days: 3 },
-                ].map((opt) => (
-                  <button
-                    key={opt.days}
-                    type="button"
-                    onClick={() => selectTurnaround(opt.days)}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all inline-flex items-center justify-center gap-1 ${
-                      deliveryDaysPreset === opt.days
-                        ? 'bg-[#0F2557] text-white border-[#0F2557] dark:bg-blue-600'
-                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {opt.icon && <opt.icon className="w-3 h-3 text-amber-300" />}
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  type="date"
-                  value={expectedDeliveryDate}
-                  onChange={(e) => {
-                    setExpectedDeliveryDate(e.target.value);
-                    setDeliveryDaysPreset(null);
-                  }}
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
-                  required
-                />
-                <input
-                  type="text"
-                  value={specialInstructions}
-                  onChange={(e) => setSpecialInstructions(e.target.value)}
-                  placeholder="Note (e.g. Starch / Hanger)"
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <section className={`${PANEL} p-3 xl:col-span-4`}>
+            <span className={LABEL}>Delivery Options</span>
+            <div className="grid grid-cols-2 gap-2">
               {[
                 ['Pickup Order', pickupOrder, setPickupOrder],
                 ['Home Delivery', homeDelivery, setHomeDelivery],
+                ['Express Delivery', expressDelivery, toggleExpress],
                 ['Bag Given', bagGiven, setBagGiven],
               ].map(([label, checked, set]) => (
-                <label key={label} className="inline-flex items-center gap-1.5">
+                <label key={label} className={`${FIELD} flex items-center gap-2 cursor-pointer`}>
                   <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} />
                   {label}
                 </label>
               ))}
-              {bagGiven && (
-                <label className="inline-flex items-center gap-1.5">
-                  Bags
-                  <input
-                    type="number"
-                    min="1"
-                    value={bagCount}
-                    onChange={(e) => setBagCount(e.target.value)}
-                    className="w-14 px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                  />
-                </label>
-              )}
             </div>
+            {bagGiven && (
+              <label className="mt-2 flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+                Bag Count
+                <input type="number" min="1" value={bagCount} onChange={(e) => setBagCount(e.target.value)} className={`${FIELD} !w-20`} />
+              </label>
+            )}
+          </section>
 
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Extra Charge (₹)</label>
-              <input
-                type="number"
-                min="0"
-                value={extraCharge}
-                onChange={(e) => setExtraCharge(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold"
-              />
-            </div>
+          <section className={`${PANEL} p-3 md:col-span-2 xl:col-span-4 grid grid-cols-2 gap-2 content-start`}>
+            <label className={LABEL}>
+              Order Date
+              <input type="datetime-local" value={receivedDate} onChange={(e) => setReceivedDate(e.target.value)} className={`${FIELD} mt-1`} />
+            </label>
+            <label className={LABEL}>
+              Expected Delivery
+              <input type="date" value={expectedDeliveryDate} onChange={(e) => setExpectedDeliveryDate(e.target.value)} className={`${FIELD} mt-1`} />
+            </label>
+          </section>
+        </div>
 
-            {/* Payment Quick Inputs */}
-            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                  Discount (₹)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max={subtotal}
-                  value={discount}
-                  onChange={(e) => setDiscount(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold"
-                />
+        {/* Main area: garments on the left, selected items and payment on the right */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+          <div className="lg:col-span-7 space-y-3 min-w-0">
+            <section className={`${PANEL} p-3 space-y-2`}>
+              <div className="flex items-center gap-2 overflow-x-auto">
+                <span className="w-16 shrink-0 text-xs font-bold text-slate-500">Category</span>
+                {CATALOG_GROUPS.filter((g) => g.id !== 'steam_kg').map((g) => (
+                  <button key={g.id} type="button" onClick={() => setActiveGroup(g.id)} className={chip(activeGroup === g.id)}>
+                    {g.id === 'all' ? 'All' : g.label}
+                  </button>
+                ))}
               </div>
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-semibold text-slate-500">
-                    Advance Paid (₹)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setAdvancePayment(totalBill)}
-                    className="text-[10px] font-extrabold text-teal-600 hover:underline"
-                  >
-                    Full Paid
+              <div className="flex items-center gap-2 overflow-x-auto">
+                <span className="w-16 shrink-0 text-xs font-bold text-slate-500">Service</span>
+                {[{ id: 'all', label: 'All' }, ...ORDER_SERVICES].map((srv) => (
+                  <button key={srv.id} type="button" onClick={() => setActiveService(srv.id)} className={chip(activeService === srv.id)}>
+                    {srv.label}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setAdvancePayment(0)}
-                    className="text-[10px] font-extrabold text-amber-600 hover:underline"
-                  >
-                    Pay Later
-                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className={`${PANEL} p-3 space-y-3`}>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-500 hidden sm:block">Garments</span>
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input value={itemSearch} onChange={(e) => setItemSearch(e.target.value)} placeholder="Search garment..." className={`${FIELD} !pl-9`} />
                 </div>
-                <input
-                  type="number"
-                  min="0"
-                  max={totalBill}
-                  value={advancePayment}
-                  onChange={(e) => setAdvancePayment(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {PAYMENT_METHODS.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setPaymentMethod(m)}
-                  className={`flex-1 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                    paymentMethod === m
-                      ? 'bg-teal-600 text-white border-teal-600'
-                      : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {m}
+                <button type="button" onClick={() => setPriceModalOpen(true)} aria-label="Add garment price" className="p-2 rounded-xl bg-[#1D4ED8] text-white shrink-0">
+                  <Plus className="w-4 h-4" />
                 </button>
-              ))}
-            </div>
+              </div>
 
-            {/* Grand Total Banner */}
-            <div className="bg-gradient-to-br from-[#0F2557] to-[#1D4ED8] text-white rounded-2xl p-4 space-y-1.5">
-              <div className="flex justify-between text-xs text-sky-100">
-                <span>Subtotal ({totalPieces} pcs)</span>
-                <span>{formatCurrency(subtotal)}</span>
-              </div>
-              {cleanDiscount > 0 && (
-                <div className="flex justify-between text-xs text-lime-200">
-                  <span>Discount</span>
-                  <span>- {formatCurrency(cleanDiscount)}</span>
+              {filteredCatalog.length === 0 ? (
+                <div className="py-10 text-center text-xs font-bold text-slate-500">
+                  No Data Found
+                  <button type="button" onClick={() => setPriceModalOpen(true)} className="block mx-auto mt-2 text-blue-600">
+                    + Add this item
+                  </button>
                 </div>
-              )}
-              {cleanCharge > 0 && (
-                <div className="flex justify-between text-xs text-sky-100">
-                  <span>Extra Charge</span>
-                  <span>+ {formatCurrency(cleanCharge)}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-base font-extrabold pt-1 border-t border-white/15">
-                <span>Total Bill</span>
-                <span>{formatCurrency(totalBill)}</span>
-              </div>
-              <div className="flex justify-between text-xs text-amber-200 font-bold">
-                <span>Remaining Balance</span>
-                <span>{formatCurrency(remainingPayment)}</span>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting || items.length === 0}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white text-sm font-extrabold shadow-glow flex items-center justify-center gap-2 disabled:opacity-50 transition-all"
-            >
-              {submitting ? (
-                <>
-                  <Sparkles className="w-4 h-4 animate-spin" />
-                  <span>Creating Order...</span>
-                </>
               ) : (
-                <>
-                  <Check className="w-4 h-4" />
-                  <span>Create Order · {formatCurrency(totalBill)}</span>
-                </>
+                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-5 gap-2 max-h-[480px] overflow-y-auto">
+                  {filteredCatalog.map((entry) => {
+                    const isKg = entry.unit === 'kg';
+                    const qty = getCatalogQty(entry.id);
+                    const kgLine = isKg ? findKgLine(entry) : null;
+                    return (
+                      <div
+                        key={entry.id}
+                        className={`p-2 rounded-xl border flex flex-col items-center text-center gap-1 ${
+                          qty || kgLine ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/30' : 'border-slate-200 dark:border-slate-800'
+                        }`}
+                      >
+                        <GarmentVisual category={entry.category} size="sm" />
+                        <div className="text-[11px] font-extrabold uppercase leading-tight line-clamp-2 text-slate-900 dark:text-white">
+                          {entry.name}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate w-full">{entry.serviceType}</div>
+                        <div className="text-xs font-extrabold text-blue-700 dark:text-sky-300">₹{entry.pricePerItem}</div>
+                        {isKg ? (
+                          <button
+                            type="button"
+                            onClick={() => openKgModal(kgLine, entry)}
+                            className="mt-auto w-full py-1.5 rounded-lg bg-[#1D4ED8] text-white text-[11px] font-bold"
+                          >
+                            {kgLine ? 'Edit KG' : 'Add KG'}
+                          </button>
+                        ) : (
+                          <div className="mt-auto flex items-center gap-2 text-slate-900 dark:text-white">
+                            <button type="button" disabled={!qty} onClick={() => removeCatalogItem(entry.id)} aria-label={`Remove ${entry.name}`} className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center disabled:opacity-40">
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <span className="w-5 text-xs font-extrabold">{qty}</span>
+                            <button type="button" onClick={() => addCatalogItem(entry)} aria-label={`Add ${entry.name}`} className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               )}
-            </button>
+            </section>
           </div>
-        </section>
+
+          <div className="lg:col-span-5 space-y-3 min-w-0">
+            <section className={`${PANEL} p-3`}>
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">Selected ({items.length})</h2>
+                {items.length > 0 && (
+                  <button type="button" onClick={() => setItems([])} className="text-xs font-bold text-blue-600">
+                    Clear All
+                  </button>
+                )}
+              </div>
+              {items.length === 0 ? (
+                <p className="py-10 text-center text-xs font-semibold text-slate-400">No garments selected</p>
+              ) : (
+                <div className="mt-2 max-h-72 overflow-y-auto">
+                  <div className="grid grid-cols-[1fr_3rem_4rem_4rem_3.5rem] gap-1 text-[10px] font-bold uppercase text-slate-400 pb-1">
+                    <span>Garment</span>
+                    <span className="text-center">Qty</span>
+                    <span className="text-right">Price</span>
+                    <span className="text-right">Total</span>
+                  </div>
+                  {items.map((item) => (
+                    <div key={item.id} className="grid grid-cols-[1fr_3rem_4rem_4rem_3.5rem] gap-1 items-center py-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-900 dark:text-white">
+                      <div className="min-w-0">
+                        <div className="font-bold truncate">{item.name}</div>
+                        <div className="text-[10px] text-slate-500">
+                          {item.serviceType}
+                          {item.unit === 'kg' ? ` · ${item.quantity} kg` : ''}
+                        </div>
+                        {item.breakdown?.map((b) => (
+                          <span key={b.name} className="inline-block mr-1 px-1.5 rounded bg-blue-50 dark:bg-blue-950 text-[10px] font-semibold text-blue-700 dark:text-sky-300">
+                            {b.name} × {b.qty}
+                          </span>
+                        ))}
+                      </div>
+                      <span className="text-center font-bold">{piecesIn(item) || '-'}</span>
+                      <input type="number" min="0" aria-label={`Price of ${item.name}`} value={item.pricePerItem} onChange={(e) => setRowPrice(item.id, e.target.value)} className="w-full text-right bg-transparent border-b border-slate-200 dark:border-slate-700" />
+                      <span className="text-right font-extrabold">{formatCurrency(lineTotal(item))}</span>
+                      <div className="flex justify-end gap-1">
+                        {item.unit === 'kg' && (
+                          <button type="button" onClick={() => openKgModal(item)} aria-label="Edit" className="p-1 text-blue-600">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button type="button" onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))} aria-label="Delete" className="p-1 text-rose-500">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs font-bold text-slate-500">
+                Items: {totalPieces}
+              </div>
+            </section>
+
+            <section className={`${PANEL} p-3 space-y-3`}>
+              <div className="grid grid-cols-4 gap-2">
+                <div>
+                  <span className={LABEL}>Sub Total</span>
+                  <div className="py-2 text-sm font-extrabold text-slate-900 dark:text-white">{formatCurrency(subtotal)}</div>
+                </div>
+                <label className={LABEL}>
+                  Charge
+                  <input type="number" min="0" placeholder="0" value={extraCharge} onChange={(e) => setExtraCharge(e.target.value)} className={`${FIELD} mt-1`} />
+                </label>
+                <label className={LABEL}>
+                  Discount
+                  <input type="number" min="0" placeholder="0" value={discount} onChange={(e) => setDiscount(e.target.value)} className={`${FIELD} mt-1`} />
+                </label>
+                <div>
+                  <span className={LABEL}>Grand Total</span>
+                  <div className="py-2 text-sm font-extrabold text-blue-700 dark:text-sky-300">{formatCurrency(totalBill)}</div>
+                </div>
+              </div>
+
+              <span className={LABEL}>Payment</span>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  ['later', 'Pay Later'],
+                  ['Cash', 'Cash'],
+                  ['Online', 'Online'],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setPayMode(id);
+                      setPaidAmount('');
+                    }}
+                    className={chip(payMode === id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {payMode !== 'later' && (
+                <label className={LABEL}>
+                  Amount paid (balance {formatCurrency(totalBill - paid)})
+                  <input type="number" min="0" placeholder={String(totalBill)} value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} className={`${FIELD} mt-1`} />
+                </label>
+              )}
+              <input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Remarks" className={FIELD} />
+            </section>
+          </div>
+        </div>
+
+        <div className="sticky bottom-16 lg:bottom-2 z-10">
+          <button
+            type="button"
+            onClick={handleBookOrder}
+            disabled={submitting}
+            className="w-full py-3.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white text-sm font-extrabold shadow-lg flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            <Check className="w-4 h-4" />
+            {submitting ? 'Booking...' : `Book Order · ${formatCurrency(totalBill)}`}
+          </button>
+        </div>
       </div>
-      </form>
+
+      <Modal isOpen={!!customerDraft} onClose={() => setCustomerDraft(null)} title="Add Customer">
+        {customerDraft && (
+          <form onSubmit={handleSaveCustomer} className="space-y-3">
+            {[
+              ['name', 'Name *', 'text', true],
+              ['mobile', 'Phone *', 'tel', true],
+              ['address', 'Address (optional)', 'text', false],
+            ].map(([field, label, type, required]) => (
+              <label key={field} className={LABEL}>
+                {label}
+                <input
+                  type={type}
+                  required={required}
+                  value={customerDraft[field]}
+                  onChange={(e) => {
+                    const { value } = e.target;
+                    setCustomerDraft((d) => ({ ...d, [field]: value }));
+                  }}
+                  className={`${FIELD} mt-1`}
+                />
+              </label>
+            ))}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setCustomerDraft(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                Cancel
+              </button>
+              <button type="submit" disabled={savingCustomer} className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-60">
+                Save
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       <Modal
         isOpen={!!kgDraft}
         onClose={() => setKgDraft(null)}
         title="Garment Details"
-        subtitle={`${serviceDef.label} · billed by weight`}
+        subtitle={kgDraft ? `${kgDraft.service} · billed by weight` : ''}
       >
         {kgDraft && (
           <form onSubmit={handleSaveKgLine} className="space-y-3.5">
