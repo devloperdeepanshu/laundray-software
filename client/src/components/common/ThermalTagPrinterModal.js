@@ -195,9 +195,9 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
   // Distance from the top of one sticker to the top of the next
   const [labelStep, setLabelStep] = useState(() => {
     try {
-      return window.localStorage.getItem(STEP_STORAGE_KEY) || '28';
+      return window.localStorage.getItem(STEP_STORAGE_KEY) || '25';
     } catch (e) {
-      return '28';
+      return '25';
     }
   });
 
@@ -309,7 +309,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
         showPayment,
         lineWidth,
         labelMode: paperSize === 'label50x25',
-        labelStepMm: Number(labelStep) || 28,
+        labelStepMm: Number(labelStep) || 25,
         controller: printControllerRef.current,
         onProgress: (info) => setPrintProgress(info),
       });
@@ -343,7 +343,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
         showPayment,
         lineWidth,
         labelMode: paperSize === 'label50x25',
-        labelStepMm: Number(labelStep) || 28,
+        labelStepMm: Number(labelStep) || 25,
         controller: printControllerRef.current,
         onProgress: (info) => setPrintProgress(info),
       });
@@ -572,7 +572,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
                           onChange={(e) => handleStepChange(e.target.value)}
                           className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold"
                         >
-                          {['26', '26.5', '27', '27.5', '28', '28.5', '29', '29.5', '30'].map((mm) => (
+                          {Array.from({ length: 21 }, (_, i) => String(20 + i * 0.5)).map((mm) => (
                             <option key={mm} value={mm}>{mm} mm</option>
                           ))}
                         </select>
