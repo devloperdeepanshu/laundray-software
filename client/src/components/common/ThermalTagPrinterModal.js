@@ -12,13 +12,14 @@ import {
 } from '../../utils/escposPrinter';
 
 const PAPER_SIZES = [
+  { id: 'label50x25', label: '50×25mm Vinyl Label', cssSize: '50mm 25mm', widthClass: 'w-[48mm]' },
   { id: 'matchbox58', label: '58mm Roll — Matchbox Size (50×38mm)', cssSize: '58mm auto', widthClass: 'w-[50mm]' },
   { id: 'sticker50x38', label: '50×38mm Matchbox Sticker', cssSize: '50mm 38mm', widthClass: 'w-[48mm]' },
   { id: '80mm', label: '80mm Roll (Compact)', cssSize: '80mm auto', widthClass: 'w-[56mm]' },
   { id: 'a4', label: 'A4 Sheet (Matchbox Grid)', cssSize: 'A4 portrait', widthClass: 'w-[50mm]' },
 ];
 
-const PAPER_STORAGE_KEY = 'xpress_thermal_paper_size_v2';
+const PAPER_STORAGE_KEY = 'xpress_thermal_paper_size_v3';
 const DELAY_STORAGE_KEY = 'xpress_thermal_tear_delay_sec';
 
 function getSavedPaperSize() {
@@ -28,7 +29,7 @@ function getSavedPaperSize() {
   } catch (e) {
     // Ignore storage issues
   }
-  return 'matchbox58';
+  return 'label50x25';
 }
 
 function getSavedTearDelay() {
@@ -123,14 +124,21 @@ function BarcodeStrip({ value }) {
 
 const ThermalTagCard = memo(function ThermalTagCard({ order, tag, paperSize, showPayment, showBarcode, isPrintMode = false }) {
   const paper = PAPER_SIZES.find((p) => p.id === paperSize) || PAPER_SIZES[0];
-  const isSticker = paperSize === 'sticker50x38';
+  const isLabel = paperSize === 'label50x25';
+  const isSticker = isLabel || paperSize === 'sticker50x38';
 
   return (
     <div
+      // One label per page; slightly under 25mm so it never spills onto a second one
+      style={isLabel && isPrintMode ? { height: '24.5mm', overflow: 'hidden', boxSizing: 'border-box' } : undefined}
       className={`bg-white text-black font-mono ${
         isPrintMode ? `${paper.widthClass} mx-auto` : 'w-full max-w-[215px] mx-auto'
       } px-1 py-0.5 text-[10px] leading-[1.1] border ${
-        isSticker ? 'border-black thermal-tag-break' : 'border-dashed border-black'
+        isLabel && isPrintMode
+          ? 'border-0 thermal-tag-break'
+          : isSticker
+          ? 'border-black thermal-tag-break'
+          : 'border-dashed border-black'
       }`}
     >
       {/* Order ID + tag count */}
@@ -283,6 +291,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
         feedLines: Number(bottomFeed) || 0,
         showPayment,
         lineWidth,
+        labelMode: paperSize === 'label50x25',
         controller: printControllerRef.current,
         onProgress: (info) => setPrintProgress(info),
       });
@@ -315,6 +324,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
         feedLines: Number(bottomFeed) || 0,
         showPayment,
         lineWidth,
+        labelMode: paperSize === 'label50x25',
         controller: printControllerRef.current,
         onProgress: (info) => setPrintProgress(info),
       });
@@ -434,7 +444,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
             </div>
 
             <span className="text-[11px] text-slate-400">
-              Compact matchbox size (~50×38mm)
+              {(PAPER_SIZES.find((p) => p.id === paperSize) || PAPER_SIZES[0]).label}
             </span>
           </div>
 
@@ -644,6 +654,8 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
             className={
               paperSize === 'a4'
                 ? 'grid grid-cols-3 gap-2 p-2 bg-white'
+                : paperSize === 'label50x25' || paperSize === 'sticker50x38'
+                ? 'block bg-white' // page breaks are unreliable inside flex layouts
                 : 'flex flex-col items-center gap-0.5 bg-white'
             }
           >

@@ -28,7 +28,7 @@ function twoColLine(left, right, width = 32) {
 export function buildSingleTagEscPos(
   order,
   tag,
-  { showPayment = true, lineWidth = 32, feedLines = 1 } = {}
+  { showPayment = true, lineWidth = 32, feedLines = 1, labelMode = false } = {}
 ) {
   const chunks = [];
   const push = (...bytes) => chunks.push(...bytes);
@@ -72,11 +72,16 @@ export function buildSingleTagEscPos(
     text(`* ${String(note).slice(0, lineWidth - 2)}\n`);
   }
 
-  // Cut / Tear line with minimal micro-feed (no extra GS V blank paper feed)
-  text(`${'-'.repeat(lineWidth)}\n`);
-  const lines = Math.max(0, Number(feedLines) || 0);
-  if (lines > 0) {
-    push(ESC, 0x64, lines);
+  if (labelMode) {
+    // Die-cut labels: no dashed line, just advance to the next label gap
+    push(GS, 0x0c);
+  } else {
+    // Cut / Tear line with minimal micro-feed (no extra GS V blank paper feed)
+    text(`${'-'.repeat(lineWidth)}\n`);
+    const lines = Math.max(0, Number(feedLines) || 0);
+    if (lines > 0) {
+      push(ESC, 0x64, lines);
+    }
   }
   push(ESC, 0x32);
 
@@ -136,6 +141,7 @@ export async function printTagsSequentiallyViaSerial(
     feedLines = 1,
     showPayment = true,
     lineWidth = 32,
+    labelMode = false,
     onProgress,
     controller,
   } = {}
@@ -185,6 +191,7 @@ export async function printTagsSequentiallyViaSerial(
 
       const bytes = buildSingleTagEscPos(order, tag, {
         showPayment,
+        labelMode,
         lineWidth,
         feedLines,
       });
@@ -240,6 +247,7 @@ export async function printTagsSequentiallyViaBle(
     feedLines = 1,
     showPayment = true,
     lineWidth = 32,
+    labelMode = false,
     onProgress,
     controller,
   } = {}
@@ -292,6 +300,7 @@ export async function printTagsSequentiallyViaBle(
 
       const bytes = buildSingleTagEscPos(order, tag, {
         showPayment,
+        labelMode,
         lineWidth,
         feedLines,
       });
