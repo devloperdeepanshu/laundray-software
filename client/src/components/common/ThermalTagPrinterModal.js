@@ -2,7 +2,6 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import { createPortal } from 'react-dom';
 import { Printer, Tag, CheckSquare, Square, Layers, Bluetooth, Usb, FastForward, Square as StopIcon, Timer } from 'lucide-react';
 import Modal from './Modal';
-import { SHOP_CONFIG } from '../../config/shopConfig';
 import { formatCurrency, formatDate } from '../../config/constants';
 import { useToast } from '../../context/ToastContext';
 import {
@@ -130,57 +129,40 @@ const ThermalTagCard = memo(function ThermalTagCard({ order, tag, paperSize, sho
     <div
       className={`bg-white text-black font-mono ${
         isPrintMode ? `${paper.widthClass} mx-auto` : 'w-full max-w-[215px] mx-auto'
-      } p-1 text-[10px] leading-[1.15] border ${
+      } px-1 py-0.5 text-[10px] leading-[1.1] border ${
         isSticker ? 'border-black thermal-tag-break' : 'border-dashed border-black'
       }`}
     >
-      {/* Top Row: Shop + Order ID + Tag Count */}
-      <div className="flex items-center justify-between gap-1 border-b border-black pb-0.5">
-        <span className="font-black text-[9.5px] uppercase tracking-tight">
-          {SHOP_CONFIG.shortName}
-        </span>
-        <span className="font-black text-[12px] tracking-wide">{order.orderId}</span>
-        <span className="font-black bg-black text-white px-1 py-0 text-[9px]">
+      {/* Order ID + tag count */}
+      <div className="flex items-center justify-between gap-1">
+        <span className="font-black text-[13px] tracking-wide">{order.orderId}</span>
+        <span className="font-black bg-black text-white px-1 text-[10px]">
           {tag.globalIndex}/{tag.globalTotal}
         </span>
       </div>
 
-      {/* Customer Name & Mobile */}
-      <div className="mt-0.5 font-bold text-[9.5px] truncate">
-        {order.customerName} · {order.customerMobile}
+      <div className="font-bold text-[10px] truncate">{order.customerName}</div>
+
+      <div className="font-black text-[11px] uppercase truncate">
+        {tag.isGroupedLine
+          ? `${tag.pieceTotal}x ${tag.itemName}`
+          : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`}
       </div>
 
-      {/* Garment & Service Box */}
-      <div className="mt-0.5 border border-black px-1 py-0.5 bg-black/5">
-        <div className="font-black text-[10.5px] uppercase truncate">
-          {tag.isGroupedLine
-            ? `${tag.pieceTotal}x ${tag.itemName}`
-            : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`}
-        </div>
-        <div className="flex items-center justify-between text-[9px] font-bold">
-          <span className="truncate">{tag.serviceType.toUpperCase()}</span>
-          <span className="shrink-0 ml-1">{tag.category}</span>
-        </div>
-      </div>
-
-      {/* Order Date, Due Date & Paid/Due */}
-      <div className="flex items-center justify-between mt-0.5 text-[9px] font-bold">
-        <span>In:{formatDate(order.receivedDate).slice(0, 6)}</span>
-        <span>Due:{formatDate(order.expectedDeliveryDate).slice(0, 6)}</span>
+      {/* Service, due date and payment on one line */}
+      <div className="flex items-center justify-between gap-1 text-[9px] font-bold">
+        <span className="truncate uppercase">{tag.serviceType}</span>
+        <span className="shrink-0">Due:{formatDate(order.expectedDeliveryDate).slice(0, 6)}</span>
         {showPayment && (
-          <span>
-            {Number(order.remainingPayment) > 0
-              ? `DUE:${formatCurrency(order.remainingPayment)}`
-              : 'PAID'}
+          <span className="shrink-0">
+            {Number(order.remainingPayment) > 0 ? formatCurrency(order.remainingPayment) : 'PAID'}
           </span>
         )}
       </div>
 
-      {/* Optional Note */}
+      {/* Note only when there is one */}
       {(tag.notes || order.specialInstructions) && (
-        <div className="mt-0.5 text-[8px] font-semibold truncate border-t border-dotted border-black pt-0.5">
-          * {tag.notes || order.specialInstructions}
-        </div>
+        <div className="text-[8px] font-semibold truncate">* {tag.notes || order.specialInstructions}</div>
       )}
 
       {/* Optional Compact Barcode */}
@@ -662,7 +644,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
             className={
               paperSize === 'a4'
                 ? 'grid grid-cols-3 gap-2 p-2 bg-white'
-                : 'flex flex-col items-center gap-1.5 py-0.5 bg-white'
+                : 'flex flex-col items-center gap-0.5 bg-white'
             }
           >
             {selectedTags.map((tag) => (

@@ -39,38 +39,32 @@ export function buildSingleTagEscPos(
   push(ESC, 0x61, 0x00);
   push(ESC, 0x33, 22);
 
-  // Line 1: Order ID + Tag counter (Bold + Double-Height for crisp readability)
-  push(ESC, 0x45, 0x01); // Bold ON
-  push(GS, 0x21, 0x01);  // Double-height ON
-  text(twoColLine(`${order.orderId}`, `TAG ${tag.globalIndex}/${tag.globalTotal}`, lineWidth));
-  push(GS, 0x21, 0x00);  // Normal size
-  push(ESC, 0x45, 0x00); // Bold OFF
+  // Line 1: Order ID + tag counter (the only double-height line)
+  push(ESC, 0x45, 0x01);
+  push(GS, 0x21, 0x01);
+  text(twoColLine(`${order.orderId}`, `${tag.globalIndex}/${tag.globalTotal}`, lineWidth));
+  push(GS, 0x21, 0x00);
+  push(ESC, 0x45, 0x00);
 
-  // Line 2: Shop + Customer Name & Mobile
-  text(`${SHOP_CONFIG.shortName} | ${String(order.customerName || '').slice(0, 14)} ${order.customerMobile || ''}\n`);
+  // Line 2: customer name
+  text(`${String(order.customerName || '').slice(0, lineWidth)}\n`);
 
-  // Line 3: Garment Name + Piece index (Bold + Double-Height)
+  // Line 3: garment + piece number
   const garmentTitle = tag.isGroupedLine
     ? `${tag.pieceTotal}x ${tag.itemName}`
     : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`;
   push(ESC, 0x45, 0x01);
-  push(GS, 0x21, 0x01);
   text(`${garmentTitle.slice(0, lineWidth)}\n`);
-  push(GS, 0x21, 0x00);
   push(ESC, 0x45, 0x00);
 
-  // Line 4: Service Type + Dates + Payment compactly
-  const inDate = formatDate(order.receivedDate).slice(0, 6);
+  // Line 4: service, due date and payment
   const dueDate = formatDate(order.expectedDeliveryDate).slice(0, 6);
   const payText = showPayment
     ? Number(order.remainingPayment) > 0
-      ? `DUE:${Math.round(order.remainingPayment)}`
-      : 'PAID'
+      ? ` Rs.${Math.round(order.remainingPayment)}`
+      : ' PAID'
     : '';
-  push(ESC, 0x45, 0x01);
-  text(twoColLine(tag.serviceType.toUpperCase(), payText || tag.category, lineWidth));
-  push(ESC, 0x45, 0x00);
-  text(twoColLine(`In:${inDate}  Due:${dueDate}`, tag.category, lineWidth));
+  text(twoColLine(tag.serviceType.toUpperCase(), `Due:${dueDate}${payText}`, lineWidth));
 
   // Optional short care note
   const note = tag.notes || order.specialInstructions;
