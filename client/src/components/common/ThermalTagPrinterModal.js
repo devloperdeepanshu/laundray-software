@@ -20,6 +20,7 @@ const PAPER_SIZES = [
 ];
 
 const PAPER_STORAGE_KEY = 'xpress_thermal_paper_size_v3';
+const STEP_STORAGE_KEY = 'xpress_label_step_mm';
 const DELAY_STORAGE_KEY = 'xpress_thermal_tear_delay_sec';
 
 function getSavedPaperSize() {
@@ -191,6 +192,23 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
   const [baudRate, setBaudRate] = useState('9600');
   const [tearDelay, setTearDelay] = useState(getSavedTearDelay);
   const [bottomFeed, setBottomFeed] = useState('1');
+  // Distance from the top of one sticker to the top of the next
+  const [labelStep, setLabelStep] = useState(() => {
+    try {
+      return window.localStorage.getItem(STEP_STORAGE_KEY) || '28';
+    } catch (e) {
+      return '28';
+    }
+  });
+
+  const handleStepChange = (mm) => {
+    setLabelStep(mm);
+    try {
+      window.localStorage.setItem(STEP_STORAGE_KEY, mm);
+    } catch (e) {
+      // Ignore storage errors
+    }
+  };
   const [printingDirect, setPrintingDirect] = useState(false);
   const [printProgress, setPrintProgress] = useState(null);
   const printControllerRef = useRef({ aborted: false, skipCurrentWait: false });
@@ -282,15 +300,16 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
     setPrintingDirect(true);
     setPrintProgress({ phase: 'printing', currentIndex: 1, total: selectedTags.length, secondsLeft: 0 });
     try {
-      const lineWidth = paperSize === '80mm' ? 42 : 32;
+      const lineWidth = paperSize === '80mm' ? 42 : paperSize === 'label50x25' ? 30 : 32;
       const result = await printTagsSequentiallyViaSerial(order, selectedTags, {
         baudRate: Number(baudRate) || 9600,
         forceSelectPort,
-        delaySeconds: Number(tearDelay) || 0,
+        delaySeconds: paperSize === 'label50x25' ? 0 : Number(tearDelay) || 0,
         feedLines: Number(bottomFeed) || 0,
         showPayment,
         lineWidth,
         labelMode: paperSize === 'label50x25',
+        labelStepMm: Number(labelStep) || 28,
         controller: printControllerRef.current,
         onProgress: (info) => setPrintProgress(info),
       });
@@ -317,13 +336,14 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
     setPrintingDirect(true);
     setPrintProgress({ phase: 'printing', currentIndex: 1, total: selectedTags.length, secondsLeft: 0 });
     try {
-      const lineWidth = paperSize === '80mm' ? 42 : 32;
+      const lineWidth = paperSize === '80mm' ? 42 : paperSize === 'label50x25' ? 30 : 32;
       const result = await printTagsSequentiallyViaBle(order, selectedTags, {
-        delaySeconds: Number(tearDelay) || 0,
+        delaySeconds: paperSize === 'label50x25' ? 0 : Number(tearDelay) || 0,
         feedLines: Number(bottomFeed) || 0,
         showPayment,
         lineWidth,
         labelMode: paperSize === 'label50x25',
+        labelStepMm: Number(labelStep) || 28,
         controller: printControllerRef.current,
         onProgress: (info) => setPrintProgress(info),
       });
@@ -543,6 +563,21 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
                   </strong>{' '}
                   Pick your printer&apos;s COM port (e.g. <code>COM14</code>).
                   <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+                    {paperSize === 'label50x25' && (
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-slate-500">Sticker Step:</span>
+                        <select
+                          value={labelStep}
+                          disabled={printingDirect}
+                          onChange={(e) => handleStepChange(e.target.value)}
+                          className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold"
+                        >
+                          {['26', '26.5', '27', '27.5', '28', '28.5', '29', '29.5', '30'].map((mm) => (
+                            <option key={mm} value={mm}>{mm} mm</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <div className="flex items-center gap-1">
                       <span className="text-[10px] text-slate-500">Tear Pause:</span>
                       <select

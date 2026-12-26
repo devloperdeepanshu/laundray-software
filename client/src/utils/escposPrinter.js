@@ -28,7 +28,7 @@ function twoColLine(left, right, width = 32) {
 export function buildSingleTagEscPos(
   order,
   tag,
-  { showPayment = true, lineWidth = 32, feedLines = 1, labelMode = false } = {}
+  { showPayment = true, lineWidth = 32, feedLines = 1, labelMode = false, labelStepMm = 28 } = {}
 ) {
   const chunks = [];
   const push = (...bytes) => chunks.push(...bytes);
@@ -51,26 +51,31 @@ export function buildSingleTagEscPos(
   const inDate = formatDate(order.receivedDate).slice(0, 6);
   const dueDate = formatDate(order.expectedDeliveryDate).slice(0, 6);
 
-  // Four normal-height lines, so the whole tag fits on a small sticker
-  push(ESC, 0x45, 0x01);
-  text(
+  const rows = [
     twoColLine(
       `${order.orderId} ${order.customerName || ''}`,
       `${tag.globalIndex}/${tag.globalTotal}`,
       lineWidth
-    )
-  );
-  text(`${garmentTitle.slice(0, lineWidth)}\n`);
-  text(
-    `${[tag.serviceType.toUpperCase(), payText, note].filter(Boolean).join(' | ').slice(0, lineWidth)}\n`
-  );
-  text(twoColLine(`In:${inDate}`, `Due:${dueDate}`, lineWidth));
-  push(ESC, 0x45, 0x00);
+    ),
+    `${garmentTitle.slice(0, lineWidth)}\n`,
+    `${[tag.serviceType.toUpperCase(), payText, note].filter(Boolean).join(' | ').slice(0, lineWidth)}\n`,
+    twoColLine(`In:${inDate}`, `Due:${dueDate}`, lineWidth),
+  ];
 
+  push(ESC, 0x45, 0x01);
   if (labelMode) {
-    // Die-cut labels: no dashed line, just advance to the next label gap
-    push(GS, 0x0c);
+    // Stickers: feed by exact dots (ESC J, 8 dots = 1mm) so each tag uses one sticker
+    const LINE_DOTS = 34;
+    for (const row of rows) {
+      text(row.replace('\n', ''));
+      push(ESC, 0x4a, LINE_DOTS);
+    }
+    const rest = Math.round(labelStepMm * 8) - LINE_DOTS * rows.length;
+    push(ESC, 0x4a, Math.max(0, Math.min(255, rest)));
+    push(ESC, 0x45, 0x00);
   } else {
+    rows.forEach(text);
+    push(ESC, 0x45, 0x00);
     // Cut / Tear line with minimal micro-feed (no extra GS V blank paper feed)
     text(`${'-'.repeat(lineWidth)}\n`);
     const lines = Math.max(0, Number(feedLines) || 0);
@@ -137,6 +142,7 @@ export async function printTagsSequentiallyViaSerial(
     showPayment = true,
     lineWidth = 32,
     labelMode = false,
+    labelStepMm = 28,
     onProgress,
     controller,
   } = {}
@@ -187,6 +193,7 @@ export async function printTagsSequentiallyViaSerial(
       const bytes = buildSingleTagEscPos(order, tag, {
         showPayment,
         labelMode,
+        labelStepMm,
         lineWidth,
         feedLines,
       });
@@ -243,6 +250,7 @@ export async function printTagsSequentiallyViaBle(
     showPayment = true,
     lineWidth = 32,
     labelMode = false,
+    labelStepMm = 28,
     onProgress,
     controller,
   } = {}
@@ -296,6 +304,7 @@ export async function printTagsSequentiallyViaBle(
       const bytes = buildSingleTagEscPos(order, tag, {
         showPayment,
         labelMode,
+        labelStepMm,
         lineWidth,
         feedLines,
       });
