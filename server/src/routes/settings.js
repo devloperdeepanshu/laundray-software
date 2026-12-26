@@ -112,12 +112,22 @@ router.get('/whatsapp/status', requireAuth, (req, res) => {
 // POST /api/settings/whatsapp/connect
 router.post('/whatsapp/connect', requireAuth, async (req, res, next) => {
   try {
-    const forceNew = Boolean(req.body?.forceNew);
-    await startWhatsAppClient({ forceNew });
+    let forceNew = Boolean(req.body?.forceNew);
+    let phoneNumber = String(req.body?.phoneNumber || '').replace(/\D/g, '');
+    if (phoneNumber.length === 10) phoneNumber = `91${phoneNumber}`;
+    if (req.body?.phoneNumber && (phoneNumber.length < 11 || phoneNumber.length > 15)) {
+      return res.status(400).json({ message: 'Enter a valid WhatsApp number.' });
+    }
+    if (phoneNumber && !getWhatsAppClientStatus().connected) {
+      // A code needs a fresh session, not one left over from an earlier QR
+      await disconnectWhatsAppClient({ clearSession: true });
+      forceNew = true;
+    }
+    await startWhatsAppClient({ forceNew, phoneNumber });
     // Wait briefly (up to 3s) for QR code or immediate session restore
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 32; i++) {
       const st = getWhatsAppClientStatus();
-      if (st.state === 'qr' || st.state === 'connected') {
+      if ((st.state === 'qr' && (!phoneNumber || st.pairingCode)) || st.state === 'connected') {
         return res.json({ whatsapp: st });
       }
       await new Promise((r) => setTimeout(r, 250));

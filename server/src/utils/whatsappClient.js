@@ -12,6 +12,9 @@ let latestQrDataUrl = null;
 let linkedPhone = '';
 let linkedName = '';
 let lastError = '';
+// 8-character code for "Link with phone number"; pairingNumber is set while it is wanted
+let pairingCode = '';
+let pairingNumber = '';
 let connectingPromise = null;
 let reconnectTimer = null;
 let baileysModulePromise = null;
@@ -34,6 +37,7 @@ function getWhatsAppClientStatus() {
     state: connectionState,
     connected: connectionState === 'connected' && Boolean(sock),
     qrDataUrl: connectionState === 'qr' ? latestQrDataUrl : null,
+    pairingCode: connectionState === 'qr' ? pairingCode : '',
     linkedPhone,
     linkedName,
     lastError,
@@ -123,8 +127,10 @@ const silentLogger = {
   child: () => silentLogger,
 };
 
-async function startWhatsAppClient({ forceNew = false } = {}) {
+async function startWhatsAppClient({ forceNew = false, phoneNumber } = {}) {
   clearReconnectTimer();
+  // undefined means an automatic reconnect: keep whatever was asked for last
+  if (phoneNumber !== undefined) pairingNumber = phoneNumber;
 
   if (connectingPromise && !forceNew) {
     return connectingPromise;
@@ -151,6 +157,7 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
 
       connectionState = 'connecting';
       latestQrDataUrl = null;
+      pairingCode = '';
       lastError = '';
       emitWhatsAppStatus();
 
@@ -189,13 +196,14 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
           keys: makeCacheableSignalKeyStore(state.keys, silentLogger),
         },
         logger: silentLogger,
-        browser: Browsers.ubuntu('Xpress Laundry'),
+        browser: Browsers.ubuntu('Chrome'),
         printQRInTerminal: false,
         markOnlineOnConnect: false,
         syncFullHistory: false,
       });
 
       sock = socket;
+      let pairingRequested = false;
 
       socket.ev.on('creds.update', saveCreds);
 
@@ -214,9 +222,14 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
             });
             connectionState = 'qr';
             lastError = '';
+            if (pairingNumber && !pairingRequested && !state.creds.registered) {
+              pairingRequested = true;
+              pairingCode = await socket.requestPairingCode(pairingNumber);
+            }
             emitWhatsAppStatus();
           } catch (err) {
-            lastError = 'Failed to generate QR code.';
+            lastError = 'Failed to generate the linking code.';
+            console.warn('[WhatsApp] Linking code failed:', err.message);
             emitWhatsAppStatus();
           }
         }
@@ -228,6 +241,8 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
           const rawJid = socket.user?.id || '';
           linkedPhone = rawJid.split(':')[0].split('@')[0];
           linkedName = socket.user?.name || 'Admin WhatsApp';
+          pairingCode = '';
+          pairingNumber = '';
           console.log(`[WhatsApp] Connected as +${linkedPhone} (${linkedName}) [${INSTANCE_ID.slice(0, 6)}]`);
           if (linkedPhone) {
             ShopSettings.findOneAndUpdate(
@@ -241,6 +256,9 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
         if (connection === 'close') {
           const statusCode = lastDisconnect?.error?.output?.statusCode;
           const loggedOut = statusCode === DisconnectReason.loggedOut;
+          console.warn(
+            `[WhatsApp] Connection closed (code ${statusCode}): ${lastDisconnect?.error?.message || ''}`
+          );
           const isConflict =
             statusCode === DisconnectReason.connectionReplaced ||
             String(lastDisconnect?.error?.message || '').toLowerCase().includes('conflict');
@@ -254,7 +272,8 @@ async function startWhatsAppClient({ forceNew = false } = {}) {
             connectionState = 'disconnected';
             linkedPhone = '';
             linkedName = '';
-            lastError = 'WhatsApp session was logged out from phone. Please scan QR again.';
+            pairingNumber = '';
+            lastError = `WhatsApp refused or ended the link (code ${statusCode}). Please try again.`;
             await WhatsAppSession.deleteMany({});
             emitWhatsAppStatus();
             return;
@@ -330,6 +349,8 @@ async function disconnectWhatsAppClient({ clearSession = true } = {}) {
   linkedPhone = '';
   linkedName = '';
   lastError = '';
+  pairingCode = '';
+  pairingNumber = '';
   if (clearSession) {
     await WhatsAppSession.deleteMany({});
   }

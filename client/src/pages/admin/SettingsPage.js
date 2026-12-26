@@ -70,6 +70,7 @@ export default function SettingsPage() {
     lastError: '',
   });
   const [connectingQr, setConnectingQr] = useState(false);
+  const [pairPhone, setPairPhone] = useState('');
 
   useEffect(() => {
     authApi
@@ -132,7 +133,7 @@ export default function SettingsPage() {
     return () => clearInterval(timer);
   }, [waLive.state]);
 
-  const handleConnectQr = async (forceNew = false) => {
+  const handleConnectQr = async (forceNew = false, phoneNumber = '') => {
     setConnectingQr(true);
     try {
       // Ensure provider is saved as whatsapp_web
@@ -141,7 +142,7 @@ export default function SettingsPage() {
         setWaSettings(updated);
         await settingsApi.update(updated);
       }
-      const res = await settingsApi.connectWhatsApp(forceNew);
+      const res = await settingsApi.connectWhatsApp(forceNew, phoneNumber);
       if (res.whatsapp) setWaLive(res.whatsapp);
     } catch (err) {
       showToast(err.message || 'Unable to generate WhatsApp QR.', 'error');
@@ -382,6 +383,42 @@ export default function SettingsPage() {
                   </button>
                 )}
               </div>
+
+              {!waLive.connected && (
+                <div className="pt-2 space-y-2">
+                  <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Or link with phone number (no QR)
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="tel"
+                      value={pairPhone}
+                      onChange={(e) => setPairPhone(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                      placeholder="WhatsApp number"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold"
+                    />
+                    <button
+                      type="button"
+                      disabled={connectingQr || pairPhone.replace(/\D/g, '').length < 10}
+                      onClick={() => handleConnectQr(true, pairPhone)}
+                      className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-50"
+                    >
+                      Get Code
+                    </button>
+                  </div>
+                  {waLive.pairingCode && (
+                    <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300">
+                      <div className="text-2xl font-black tracking-[0.3em] text-slate-900 dark:text-white">
+                        {waLive.pairingCode}
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        On the phone: Linked devices → Link a device → Link with phone number instead → enter this code.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {waLive.state === 'qr' && waLive.qrDataUrl && !waLive.connected && (
