@@ -72,8 +72,8 @@ export const VISUAL_CATALOG_ITEMS = [
 // ---------------------------------------------------------------------------
 export const ORDER_SERVICES = [
   { id: 'Dry Cleaning', label: 'Dryclean', groups: ['mens', 'womens', 'household'], kg: false },
-  { id: 'Wash & Iron', label: 'Wash & Iron', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 90 },
-  { id: 'Wash & Fold', label: 'Wash & Fold', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 60 },
+  { id: 'Wash & Iron', label: 'Wash & Iron', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 120 },
+  { id: 'Wash & Fold', label: 'Wash & Fold', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 80 },
   { id: 'Wash & Steam Iron', label: 'Wash & Steam Iron', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 120 },
   { id: 'Premium Laundry', label: 'Premium Laundry', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 150 },
   { id: 'Separate Wash', label: 'Separate Wash', groups: ['mens', 'womens', 'household'], kg: true, kgRate: 100 },

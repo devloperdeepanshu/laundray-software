@@ -163,12 +163,12 @@ export default function CreateOrderPage() {
   // Only the selected category's garments, plus anything already counted or typed in
   const breakdownGroup = kgDraft?.group || 'all';
   const breakdownNames = [
-    ...new Set([
+    ...new Map([
       ...Object.keys(kgDraft?.counts || {}),
       ...savedGarments
         .filter((g) => g.unit !== 'kg' && (breakdownGroup === 'all' || g.group === breakdownGroup))
         .map((g) => g.name),
-    ]),
+    ].map((n) => [n.toLowerCase(), n])).values(),
   ].filter((n) => n.toLowerCase().includes(breakdownSearch.trim().toLowerCase()));
 
   const addBreakdownGarment = () => {
@@ -199,7 +199,7 @@ export default function CreateOrderPage() {
   const groupLabel = (id) => groups.find((g) => g.id === id)?.label || id;
   const kgLineName = (entry) => {
     const category = entry.group === 'all' ? '' : ` - ${groupLabel(entry.group)}`;
-    return entry.name === 'Clothes'
+    return entry.name.toLowerCase() === 'clothes'
       ? `${entry.serviceType}${category} (Per Kg)`
       : `${entry.name}${category}`;
   };
@@ -500,7 +500,10 @@ export default function CreateOrderPage() {
               </div>
               <div className="flex items-center gap-2 overflow-x-auto">
                 <span className="w-20 shrink-0 text-sm font-bold text-slate-500">Service</span>
-                {[{ id: 'all', label: 'All' }, ...services].map((srv) => (
+                {[
+                  { id: 'all', label: 'All' },
+                  ...services.filter((x) => savedGarments.some((g) => g.serviceType === x.id)),
+                ].map((srv) => (
                   <button key={srv.id} type="button" onClick={() => setActiveService(srv.id)} className={chip(activeService === srv.id)}>
                     {srv.label}
                   </button>

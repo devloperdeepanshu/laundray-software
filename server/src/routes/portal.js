@@ -1,4 +1,6 @@
 const express = require('express');
+const GarmentPrice = require('../models/GarmentPrice');
+const seedGarments = require('../utils/seedGarments');
 const Order = require('../models/Order');
 const Customer = require('../models/Customer');
 const ShopSettings = require('../models/ShopSettings');
@@ -51,6 +53,41 @@ function formatPublicOrder(order) {
   };
 }
 
+const RATE_SECTIONS = [
+  ['mens', "Men's Wear"],
+  ['womens', "Women's Wear"],
+  ['kids', 'Kids'],
+  ['household', 'Household'],
+  ['bag', 'Bags'],
+  ['shoes', 'Shoes'],
+  ['toy', 'Toys'],
+  ['additional', 'Additional Services'],
+  ['other', 'Others'],
+];
+
+// The public price list comes from the same items the shop bills with
+async function buildRateSections() {
+  await seedGarments();
+  const garments = await GarmentPrice.find({ unit: { $ne: 'count' } })
+    .sort({ serviceType: 1, name: 1 })
+    .lean();
+  const known = new Set(RATE_SECTIONS.map(([id]) => id));
+  const custom = [...new Set(garments.map((g) => g.group))].filter((id) => !known.has(id));
+
+  return [...RATE_SECTIONS, ...custom.map((id) => [id, id])]
+    .map(([id, title]) => ({
+      id,
+      title,
+      items: garments
+        .filter((g) => g.group === id)
+        .map((g) => ({
+          name: `${g.name} · ${g.serviceType}`,
+          price: `₹${g.price}${g.unit === 'kg' ? ' / kg' : ''}`,
+        })),
+    }))
+    .filter((section) => section.items.length > 0);
+}
+
 // GET /api/portal/catalog
 router.get('/catalog', async (req, res, next) => {
   try {
@@ -77,6 +114,7 @@ router.get('/catalog', async (req, res, next) => {
       itemStatuses: ITEM_STATUSES,
       orderStatuses: ORDER_STATUSES,
       rateCard,
+      rateSections: await buildRateSections(),
     });
   } catch (err) {
     next(err);

@@ -1,35 +1,9 @@
 const express = require('express');
 const GarmentPrice = require('../models/GarmentPrice');
-const ShopSettings = require('../models/ShopSettings');
-const DEFAULT_GARMENTS = require('../config/defaultGarments.json');
+const seedGarments = require('../utils/seedGarments');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
-
-// Copies the starter list into the database once, so the shop can edit or remove any of it
-async function seedDefaults() {
-  const settings = await ShopSettings.getSettings();
-  if (settings.garmentsSeeded) return;
-  await GarmentPrice.updateMany({ group: 'shoes_bags' }, { $set: { group: 'bag' } });
-  await GarmentPrice.bulkWrite(
-    DEFAULT_GARMENTS.map((g) => {
-      const nameKey = `${g.name.toLowerCase()}|${g.group}`;
-      return {
-        updateOne: {
-          // Items the shop already saved are left untouched
-          filter: {
-            nameKey: { $in: [nameKey, g.name.toLowerCase()] },
-            group: g.group,
-            serviceType: g.serviceType,
-          },
-          update: { $setOnInsert: { name: g.name, unit: g.unit, price: g.price, nameKey } },
-          upsert: true,
-        },
-      };
-    })
-  );
-  await ShopSettings.updateOne({ key: 'default' }, { $set: { garmentsSeeded: true } });
-}
 
 function requireOwner(req, res, next) {
   if (req.admin.role === 'staff') {
@@ -41,7 +15,7 @@ function requireOwner(req, res, next) {
 // GET /api/garments
 router.get('/', requireAuth, async (req, res, next) => {
   try {
-    await seedDefaults();
+    await seedGarments();
     const garments = await GarmentPrice.find().sort({ name: 1 }).lean();
     res.json({ garments });
   } catch (err) {

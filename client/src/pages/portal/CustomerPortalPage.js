@@ -66,11 +66,14 @@ export default function CustomerPortalPage() {
   const [serverModalOpen, setServerModalOpen] = useState(false);
   const [liveConnected, setLiveConnected] = useState(false);
   const [shopWhatsApp, setShopWhatsApp] = useState('');
+  // Built-in list shows until the live prices arrive
+  const [rateSections, setRateSections] = useState(SHOP_CONFIG.rateSections);
 
   useEffect(() => {
     portalApi
       .getCatalog()
       .then((res) => {
+        if (res?.rateSections?.length) setRateSections(res.rateSections);
         if (res?.shop?.whatsappLinkNumber) {
           setShopWhatsApp(res.shop.whatsappLinkNumber);
         }
@@ -208,7 +211,7 @@ export default function CustomerPortalPage() {
   ).length;
   const orderStageIdx = activeOrder ? getOrderStageIndex(activeOrder.status) : 0;
   const currentRateSection =
-    SHOP_CONFIG.rateSections.find((s) => s.id === activeRateTab) || SHOP_CONFIG.rateSections[0];
+    rateSections.find((s) => s.id === activeRateTab) || rateSections[0];
 
   return (
     <div className="min-h-app bg-[#F5F8FC] dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 flex flex-col safe-pb">
@@ -769,7 +772,7 @@ export default function CustomerPortalPage() {
 
           {/* Category Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {SHOP_CONFIG.rateSections.map((section) => (
+            {rateSections.map((section) => (
               <button
                 key={section.id}
                 type="button"
