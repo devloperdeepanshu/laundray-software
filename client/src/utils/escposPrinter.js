@@ -57,14 +57,20 @@ export function buildSingleTagEscPos(
   text(`${garmentTitle.slice(0, lineWidth)}\n`);
   push(ESC, 0x45, 0x00);
 
-  // Line 4: service, due date and payment
-  const dueDate = formatDate(order.expectedDeliveryDate).slice(0, 6);
+  // Line 4: service and payment
   const payText = showPayment
     ? Number(order.remainingPayment) > 0
-      ? ` Rs.${Math.round(order.remainingPayment)}`
-      : ' PAID'
+      ? `DUE:${Math.round(order.remainingPayment)}`
+      : 'PAID'
     : '';
-  text(twoColLine(tag.serviceType.toUpperCase(), `Due:${dueDate}${payText}`, lineWidth));
+  text(twoColLine(tag.serviceType.toUpperCase(), payText, lineWidth));
+
+  // Line 5: order date and delivery date
+  const inDate = formatDate(order.receivedDate).slice(0, 6);
+  const dueDate = formatDate(order.expectedDeliveryDate).slice(0, 6);
+  push(ESC, 0x45, 0x01);
+  text(twoColLine(`In:${inDate}`, `Due:${dueDate}`, lineWidth));
+  push(ESC, 0x45, 0x00);
 
   // Optional short care note
   const note = tag.notes || order.specialInstructions;

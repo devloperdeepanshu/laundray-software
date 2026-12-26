@@ -157,15 +157,20 @@ const ThermalTagCard = memo(function ThermalTagCard({ order, tag, paperSize, sho
           : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`}
       </div>
 
-      {/* Service, due date and payment on one line */}
+      {/* Service and payment */}
       <div className="flex items-center justify-between gap-1 text-[9px] font-bold">
         <span className="truncate uppercase">{tag.serviceType}</span>
-        <span className="shrink-0">Due:{formatDate(order.expectedDeliveryDate).slice(0, 6)}</span>
         {showPayment && (
           <span className="shrink-0">
-            {Number(order.remainingPayment) > 0 ? formatCurrency(order.remainingPayment) : 'PAID'}
+            {Number(order.remainingPayment) > 0 ? `DUE:${formatCurrency(order.remainingPayment)}` : 'PAID'}
           </span>
         )}
+      </div>
+
+      {/* Order date and delivery date */}
+      <div className="flex items-center justify-between gap-1 text-[10px] font-black">
+        <span>In:{formatDate(order.receivedDate).slice(0, 6)}</span>
+        <span>Due:{formatDate(order.expectedDeliveryDate).slice(0, 6)}</span>
       </div>
 
       {/* Note only when there is one */}
