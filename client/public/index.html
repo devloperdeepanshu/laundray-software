@@ -14,6 +14,8 @@
       name="description"
       content="Xpress Laundry & Drycleaners, Hisar — Drycleaning, Wet Cleaning, Laundry, Steam Iron & Live Garment Tracking"
     />
+    <link rel="icon" type="image/svg+xml" href="%PUBLIC_URL%/logo.svg" />
+    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo180.png" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,6 +27,12 @@
   </head>
   <body class="bg-[#F5F8FC] text-slate-900 antialiased selection:bg-blue-600 selection:text-white">
     <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Splash shown until the app loads -->
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:'Plus Jakarta Sans',sans-serif">
+        <img src="%PUBLIC_URL%/logo.svg" alt="" width="128" height="128" />
+        <strong style="font-size:22px;color:#0f2557">Xpress Laundry &amp; Drycleaners</strong>
+      </div>
+    </div>
   </body>
 </html>
