@@ -6,6 +6,7 @@ import { formatCurrency, formatDate } from '../../config/constants';
 import { useToast } from '../../context/ToastContext';
 import {
   isWebBluetoothSupported,
+  hasGrantedSerialPort,
   isWebSerialSupported,
   printTagsSequentiallyViaBle,
   printTagsSequentiallyViaSerial,
@@ -327,7 +328,17 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
     }
   };
 
-  const handleDirectBlePrint = async () => {
+  // Main button: use an already-permitted COM port if there is one; otherwise go straight to
+  // Bluetooth (BLE) pairing, because the COM chooser is empty ("no compatible devices") for BLE printers.
+  const handleSmartPrint = async () => {
+    if ((await hasGrantedSerialPort()) || !isWebBluetoothSupported()) {
+      handleDirectSerialPrint(false);
+    } else {
+      handleDirectBlePrint();
+    }
+  };
+
+  const handleDirectBlePrint = async (forceSelect = false) => {
     if (!selectedTags.length) return;
     printControllerRef.current = { aborted: false, skipCurrentWait: false };
     setPrintingDirect(true);
@@ -335,6 +346,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
     try {
       const lineWidth = paperSize === '80mm' ? 42 : paperSize === 'label50x25' ? 30 : 32;
       const result = await printTagsSequentiallyViaBle(order, selectedTags, {
+        forceSelect,
         delaySeconds: paperSize === 'label50x25' ? 0 : Number(tearDelay) || 0,
         feedLines: Number(bottomFeed) || 0,
         showPayment,
@@ -629,7 +641,7 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
                   <button
                     type="button"
                     disabled={selectedTags.length === 0 || printingDirect}
-                    onClick={() => handleDirectSerialPrint(false)}
+                    onClick={handleSmartPrint}
                     className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md disabled:opacity-50"
                   >
                     <Usb className="w-4 h-4" />
@@ -643,8 +655,12 @@ export default function ThermalTagPrinterModal({ isOpen, onClose, order }) {
                     <button
                       type="button"
                       disabled={selectedTags.length === 0 || printingDirect}
-                      onClick={handleDirectBlePrint}
-                      title="Print via BLE GATT"
+                      onClick={() => handleDirectBlePrint(false)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        handleDirectBlePrint(true);
+                      }}
+                      title="Print via Bluetooth BLE (right-click to pick a different printer)"
                       className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
                     >
                       <Bluetooth className="w-3.5 h-3.5" />

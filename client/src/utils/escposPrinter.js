@@ -241,6 +241,120 @@ const BLE_PRINTER_SERVICES = [
   '49535343-fe7d-4ae5-8fa9-9fafd205e455',
 ];
 
+const BLE_DEVICE_ID_KEY = 'xpress_ble_printer_id';
+let rememberedBleDevice = null;
+
+function readSavedBleId() {
+  try {
+    return window.localStorage.getItem(BLE_DEVICE_ID_KEY);
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveBleId(id) {
+  try {
+    window.localStorage.setItem(BLE_DEVICE_ID_KEY, id);
+  } catch (e) {
+    /* storage unavailable: pairing will just be asked again */
+  }
+}
+
+/** True when a printer was already permitted (serial port granted), so no chooser is needed. */
+export async function hasGrantedSerialPort() {
+  if (!isWebSerialSupported()) return false;
+  if (rememberedSerialPort) return true;
+  try {
+    return (await navigator.serial.getPorts()).length > 0;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Finds the BLE printer without asking every time: reuse the device from this session,
+ * else a device the browser already has permission for, else show the pairing chooser once.
+ */
+async function getBleDevice({ forceSelect = false } = {}) {
+  if (!isWebBluetoothSupported()) {
+    throw new Error('Web Bluetooth is not supported in this browser. Use Google Chrome or Microsoft Edge.');
+  }
+  if (!forceSelect) {
+    if (rememberedBleDevice) return rememberedBleDevice;
+    if (typeof navigator.bluetooth.getDevices === 'function') {
+      try {
+        const granted = await navigator.bluetooth.getDevices();
+        const savedId = readSavedBleId();
+        const match = granted.find((d) => d.id === savedId) || (granted.length === 1 ? granted[0] : null);
+        if (match) {
+          rememberedBleDevice = match;
+          return match;
+        }
+      } catch (e) {
+        /* fall through to the chooser */
+      }
+    }
+  }
+  const device = await navigator.bluetooth.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: BLE_PRINTER_SERVICES,
+  });
+  rememberedBleDevice = device;
+  saveBleId(device.id);
+  return device;
+}
+
+async function openBleWriteChannel({ forceSelect = false } = {}) {
+  const device = await getBleDevice({ forceSelect });
+  let server;
+  try {
+    server = await device.gatt.connect();
+  } catch (err) {
+    if (forceSelect) throw err;
+    // Remembered device is gone/out of range: forget it and let the user pick again.
+    rememberedBleDevice = null;
+    return openBleWriteChannel({ forceSelect: true });
+  }
+
+  let writeChar = null;
+  const services = await server.getPrimaryServices();
+  for (const service of services) {
+    const chars = await service.getCharacteristics();
+    writeChar = chars.find((ch) => ch.properties.writeWithoutResponse || ch.properties.write) || null;
+    if (writeChar) break;
+  }
+  if (!writeChar) {
+    device.gatt.disconnect();
+    throw new Error(
+      'No writable GATT print characteristic found on this Bluetooth printer. Use Print Bluetooth/COM instead.'
+    );
+  }
+  return { device, writeChar };
+}
+
+async function writeBleChunks(writeChar, bytes) {
+  const chunkSize = 100;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const slice = bytes.slice(offset, offset + chunkSize);
+    if (writeChar.properties.writeWithoutResponse) {
+      await writeChar.writeValueWithoutResponse(slice);
+    } else {
+      await writeChar.writeValue(slice);
+    }
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+export async function printRawBytesViaBle(bytes, { forceSelect = false } = {}) {
+  const { device, writeChar } = await openBleWriteChannel({ forceSelect });
+  try {
+    await writeBleChunks(writeChar, bytes);
+  } finally {
+    await new Promise((r) => setTimeout(r, 300));
+    device.gatt.disconnect();
+  }
+}
+
 export async function printTagsSequentiallyViaBle(
   order,
   tags,
@@ -251,75 +365,27 @@ export async function printTagsSequentiallyViaBle(
     lineWidth = 32,
     labelMode = false,
     labelStepMm = 28,
+    forceSelect = false,
     onProgress,
     controller,
   } = {}
 ) {
-  if (!isWebBluetoothSupported()) {
-    throw new Error('Web Bluetooth is not supported in this browser.');
-  }
-
-  const device = await navigator.bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: BLE_PRINTER_SERVICES,
-  });
-
-  const server = await device.gatt.connect();
+  const { device, writeChar } = await openBleWriteChannel({ forceSelect });
   let printedCount = 0;
 
   try {
-    let writeChar = null;
-    const services = await server.getPrimaryServices();
-    for (const service of services) {
-      const chars = await service.getCharacteristics();
-      for (const ch of chars) {
-        if (ch.properties.writeWithoutResponse || ch.properties.write) {
-          writeChar = ch;
-          break;
-        }
-      }
-      if (writeChar) break;
-    }
-
-    if (!writeChar) {
-      throw new Error(
-        'No writable GATT print characteristic found on this Bluetooth printer. Use Print Bluetooth/COM instead.'
-      );
-    }
-
     for (let i = 0; i < tags.length; i += 1) {
       if (controller?.aborted) break;
 
       const tag = tags[i];
       if (onProgress) {
-        onProgress({
-          phase: 'printing',
-          currentIndex: i + 1,
-          total: tags.length,
-          tag,
-          secondsLeft: 0,
-        });
+        onProgress({ phase: 'printing', currentIndex: i + 1, total: tags.length, tag, secondsLeft: 0 });
       }
 
-      const bytes = buildSingleTagEscPos(order, tag, {
-        showPayment,
-        labelMode,
-        labelStepMm,
-        lineWidth,
-        feedLines,
-      });
-
-      const chunkSize = 100;
-      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-        const slice = bytes.slice(offset, offset + chunkSize);
-        if (writeChar.properties.writeWithoutResponse) {
-          await writeChar.writeValueWithoutResponse(slice);
-        } else {
-          await writeChar.writeValue(slice);
-        }
-        await new Promise((r) => setTimeout(r, 25));
-      }
-
+      await writeBleChunks(
+        writeChar,
+        buildSingleTagEscPos(order, tag, { showPayment, labelMode, labelStepMm, lineWidth, feedLines })
+      );
       printedCount += 1;
 
       if (i < tags.length - 1 && delaySeconds > 0 && !controller?.aborted) {
@@ -327,13 +393,7 @@ export async function printTagsSequentiallyViaBle(
           controller,
           onTick: (secondsLeft) => {
             if (onProgress) {
-              onProgress({
-                phase: 'waiting',
-                currentIndex: i + 1,
-                total: tags.length,
-                tag,
-                secondsLeft,
-              });
+              onProgress({ phase: 'waiting', currentIndex: i + 1, total: tags.length, tag, secondsLeft });
             }
           },
         });

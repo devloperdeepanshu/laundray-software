@@ -17,6 +17,7 @@ import {
   Tag,
   Truck,
   Usb,
+  Bluetooth,
   User,
   Wallet,
 } from 'lucide-react';
@@ -34,7 +35,10 @@ import { SHOP_CONFIG } from '../../config/shopConfig';
 import {
   buildMiniReceiptEscPos,
   isWebSerialSupported,
+  isWebBluetoothSupported,
+  hasGrantedSerialPort,
   printRawBytesViaSerial,
+  printRawBytesViaBle,
 } from '../../utils/escposPrinter';
 import StatusBadge from '../../components/common/StatusBadge';
 import GarmentVisual from '../../components/common/GarmentVisual';
@@ -262,11 +266,18 @@ export default function OrderDetailPage() {
     }
   };
 
-  const handleThermalSlipPrint = async (mode) => {
+  // via: 'auto' (granted COM port, else Bluetooth BLE) | 'ble' (force BLE)
+  const handleThermalSlipPrint = async (mode, via = 'auto') => {
     setPrintingSlip(true);
     try {
       const bytes = buildMiniReceiptEscPos(order, { mode });
-      await printRawBytesViaSerial(bytes, { baudRate: 9600 });
+      const useBle =
+        isWebBluetoothSupported() && (via === 'ble' || !(await hasGrantedSerialPort()));
+      if (useBle) {
+        await printRawBytesViaBle(bytes);
+      } else {
+        await printRawBytesViaSerial(bytes, { baudRate: 9600 });
+      }
       showToast(`Printed ${mode === 'challan' ? 'Challan' : 'Mini Invoice'} to Thermal Printer!`);
     } catch (err) {
       if (err.name === 'NotFoundError') {
@@ -965,7 +976,7 @@ export default function OrderDetailPage() {
           )}
 
           <div className="flex flex-wrap gap-2">
-            {isWebSerialSupported() && receiptModal.mode !== 'qr' && (
+            {(isWebSerialSupported() || isWebBluetoothSupported()) && receiptModal.mode !== 'qr' && (
               <button
                 type="button"
                 disabled={printingSlip}
@@ -976,6 +987,23 @@ export default function OrderDetailPage() {
               >
                 <Usb className="w-4 h-4" />
                 {printingSlip ? 'Printing...' : 'Print Thermal (EZO / COM)'}
+              </button>
+            )}
+            {isWebBluetoothSupported() && receiptModal.mode !== 'qr' && (
+              <button
+                type="button"
+                disabled={printingSlip}
+                onClick={() =>
+                  handleThermalSlipPrint(
+                    receiptModal.mode === 'challan' ? 'challan' : 'invoice',
+                    'ble'
+                  )
+                }
+                title="Print via Bluetooth BLE"
+                className="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <Bluetooth className="w-4 h-4" />
+                BLE
               </button>
             )}
             <button
