@@ -12,7 +12,7 @@ import {
 } from '../../utils/escposPrinter';
 
 const PAPER_SIZES = [
-  { id: 'label50x25', label: '50×25mm Vinyl Label', cssSize: '50mm 25mm', widthClass: 'w-[48mm]' },
+  { id: 'label50x25', label: '50×25mm Vinyl Label', cssSize: '50mm 25mm', widthClass: 'w-[46mm]' },
   { id: 'matchbox58', label: '58mm Roll — Matchbox Size (50×38mm)', cssSize: '58mm auto', widthClass: 'w-[50mm]' },
   { id: 'sticker50x38', label: '50×38mm Matchbox Sticker', cssSize: '50mm 38mm', widthClass: 'w-[48mm]' },
   { id: '80mm', label: '80mm Roll (Compact)', cssSize: '80mm auto', widthClass: 'w-[56mm]' },
@@ -130,7 +130,7 @@ const ThermalTagCard = memo(function ThermalTagCard({ order, tag, paperSize, sho
   return (
     <div
       // One label per page; slightly under 25mm so it never spills onto a second one
-      style={isLabel && isPrintMode ? { height: '24.5mm', overflow: 'hidden', boxSizing: 'border-box' } : undefined}
+      style={isLabel && isPrintMode ? { height: '23mm', overflow: 'hidden', boxSizing: 'border-box', paddingTop: '1mm' } : undefined}
       className={`bg-white text-black font-mono ${
         isPrintMode ? `${paper.widthClass} mx-auto` : 'w-full max-w-[215px] mx-auto'
       } px-1 py-0.5 text-[10px] leading-[1.1] border ${
@@ -141,42 +141,36 @@ const ThermalTagCard = memo(function ThermalTagCard({ order, tag, paperSize, sho
           : 'border-dashed border-black'
       }`}
     >
-      {/* Order ID + tag count */}
+      {/* Four short lines so everything fits on a 25mm sticker */}
       <div className="flex items-center justify-between gap-1">
-        <span className="font-black text-[13px] tracking-wide">{order.orderId}</span>
-        <span className="font-black bg-black text-white px-1 text-[10px]">
+        <span className="font-black text-[11px]">{order.orderId}</span>
+        <span className="font-bold text-[9px] truncate flex-1 text-center">{order.customerName}</span>
+        <span className="font-black text-[10px]">
           {tag.globalIndex}/{tag.globalTotal}
         </span>
       </div>
 
-      <div className="font-bold text-[10px] truncate">{order.customerName}</div>
-
-      <div className="font-black text-[11px] uppercase truncate">
+      <div className="font-black text-[10px] uppercase truncate">
         {tag.isGroupedLine
           ? `${tag.pieceTotal}x ${tag.itemName}`
           : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`}
       </div>
 
-      {/* Service and payment */}
-      <div className="flex items-center justify-between gap-1 text-[9px] font-bold">
-        <span className="truncate uppercase">{tag.serviceType}</span>
-        {showPayment && (
-          <span className="shrink-0">
-            {Number(order.remainingPayment) > 0 ? `DUE:${formatCurrency(order.remainingPayment)}` : 'PAID'}
-          </span>
-        )}
+      {/* Service, payment and note */}
+      <div className="font-black text-[9px] uppercase truncate">
+        {tag.serviceType}
+        {showPayment &&
+          (Number(order.remainingPayment) > 0
+            ? ` · DUE:${formatCurrency(order.remainingPayment)}`
+            : ' · PAID')}
+        {(tag.notes || order.specialInstructions) && ` · ${tag.notes || order.specialInstructions}`}
       </div>
 
       {/* Order date and delivery date */}
-      <div className="flex items-center justify-between gap-1 text-[10px] font-black">
+      <div className="flex items-center justify-between gap-1 text-[9px] font-black">
         <span>In:{formatDate(order.receivedDate).slice(0, 6)}</span>
         <span>Due:{formatDate(order.expectedDeliveryDate).slice(0, 6)}</span>
       </div>
-
-      {/* Note only when there is one */}
-      {(tag.notes || order.specialInstructions) && (
-        <div className="text-[8px] font-semibold truncate">* {tag.notes || order.specialInstructions}</div>
-      )}
 
       {/* Optional Compact Barcode */}
       {showBarcode && (

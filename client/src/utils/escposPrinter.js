@@ -39,44 +39,33 @@ export function buildSingleTagEscPos(
   push(ESC, 0x61, 0x00);
   push(ESC, 0x33, 22);
 
-  // Line 1: Order ID + tag counter (the only double-height line)
-  push(ESC, 0x45, 0x01);
-  push(GS, 0x21, 0x01);
-  text(twoColLine(`${order.orderId}`, `${tag.globalIndex}/${tag.globalTotal}`, lineWidth));
-  push(GS, 0x21, 0x00);
-  push(ESC, 0x45, 0x00);
-
-  // Line 2: customer name
-  text(`${String(order.customerName || '').slice(0, lineWidth)}\n`);
-
-  // Line 3: garment + piece number
   const garmentTitle = tag.isGroupedLine
     ? `${tag.pieceTotal}x ${tag.itemName}`
     : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`;
-  push(ESC, 0x45, 0x01);
-  text(`${garmentTitle.slice(0, lineWidth)}\n`);
-  push(ESC, 0x45, 0x00);
-
-  // Line 4: service and payment
   const payText = showPayment
     ? Number(order.remainingPayment) > 0
       ? `DUE:${Math.round(order.remainingPayment)}`
       : 'PAID'
     : '';
-  text(twoColLine(tag.serviceType.toUpperCase(), payText, lineWidth));
-
-  // Line 5: order date and delivery date
+  const note = tag.notes || order.specialInstructions;
   const inDate = formatDate(order.receivedDate).slice(0, 6);
   const dueDate = formatDate(order.expectedDeliveryDate).slice(0, 6);
+
+  // Four normal-height lines, so the whole tag fits on a small sticker
   push(ESC, 0x45, 0x01);
+  text(
+    twoColLine(
+      `${order.orderId} ${order.customerName || ''}`,
+      `${tag.globalIndex}/${tag.globalTotal}`,
+      lineWidth
+    )
+  );
+  text(`${garmentTitle.slice(0, lineWidth)}\n`);
+  text(
+    `${[tag.serviceType.toUpperCase(), payText, note].filter(Boolean).join(' | ').slice(0, lineWidth)}\n`
+  );
   text(twoColLine(`In:${inDate}`, `Due:${dueDate}`, lineWidth));
   push(ESC, 0x45, 0x00);
-
-  // Optional short care note
-  const note = tag.notes || order.specialInstructions;
-  if (note) {
-    text(`* ${String(note).slice(0, lineWidth - 2)}\n`);
-  }
 
   if (labelMode) {
     // Die-cut labels: no dashed line, just advance to the next label gap
