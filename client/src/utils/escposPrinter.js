@@ -51,21 +51,21 @@ export function buildSingleTagEscPos(
   const inDate = formatDate(order.receivedDate).slice(0, 6);
   const dueDate = formatDate(order.expectedDeliveryDate).slice(0, 6);
 
+  // Three lines only: a sticker that starts a little low must still hold the dates
   const rows = [
     twoColLine(
       `${order.orderId} ${order.customerName || ''}`,
       `${tag.globalIndex}/${tag.globalTotal}`,
       lineWidth
     ),
-    `${garmentTitle.slice(0, lineWidth)}\n`,
-    `${[tag.serviceType.toUpperCase(), payText, note].filter(Boolean).join(' | ').slice(0, lineWidth)}\n`,
-    twoColLine(`In:${inDate}`, `Due:${dueDate}`, lineWidth),
+    `${[garmentTitle, tag.serviceType.toUpperCase(), note].filter(Boolean).join(' | ').slice(0, lineWidth)}\n`,
+    twoColLine(`In:${inDate} Due:${dueDate}`, payText, lineWidth),
   ];
 
   push(ESC, 0x45, 0x01);
   if (labelMode) {
     // Stickers: feed by exact dots (ESC J, 8 dots = 1mm) so each tag uses one sticker
-    const LINE_DOTS = 34;
+    const LINE_DOTS = 28; // characters are 24 dots tall
     for (const row of rows) {
       text(row.replace('\n', ''));
       push(ESC, 0x4a, LINE_DOTS);

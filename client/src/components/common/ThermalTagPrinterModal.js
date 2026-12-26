@@ -142,7 +142,7 @@ const ThermalTagCard = memo(function ThermalTagCard({ order, tag, paperSize, sho
           : 'border-dashed border-black'
       }`}
     >
-      {/* Four short lines so everything fits on a 25mm sticker */}
+      {/* Three short lines so everything fits on a 25mm sticker */}
       <div className="flex items-center justify-between gap-1">
         <span className="font-black text-[11px]">{order.orderId}</span>
         <span className="font-bold text-[9px] truncate flex-1 text-center">{order.customerName}</span>
@@ -155,22 +155,19 @@ const ThermalTagCard = memo(function ThermalTagCard({ order, tag, paperSize, sho
         {tag.isGroupedLine
           ? `${tag.pieceTotal}x ${tag.itemName}`
           : `${tag.itemName} (${tag.pieceIndex}/${tag.pieceTotal})`}
-      </div>
-
-      {/* Service, payment and note */}
-      <div className="font-black text-[9px] uppercase truncate">
-        {tag.serviceType}
-        {showPayment &&
-          (Number(order.remainingPayment) > 0
-            ? ` · DUE:${formatCurrency(order.remainingPayment)}`
-            : ' · PAID')}
+        {` · ${tag.serviceType}`}
         {(tag.notes || order.specialInstructions) && ` · ${tag.notes || order.specialInstructions}`}
       </div>
 
-      {/* Order date and delivery date */}
+      {/* Dates and payment */}
       <div className="flex items-center justify-between gap-1 text-[9px] font-black">
         <span>In:{formatDate(order.receivedDate).slice(0, 6)}</span>
         <span>Due:{formatDate(order.expectedDeliveryDate).slice(0, 6)}</span>
+        {showPayment && (
+          <span>
+            {Number(order.remainingPayment) > 0 ? `DUE:${formatCurrency(order.remainingPayment)}` : 'PAID'}
+          </span>
+        )}
       </div>
 
       {/* Optional Compact Barcode */}
