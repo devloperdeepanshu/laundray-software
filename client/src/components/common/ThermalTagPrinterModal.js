@@ -51,10 +51,14 @@ function pieceCount(item) {
   return (item.breakdown || []).reduce((n, b) => n + b.qty, 0) || 1;
 }
 
-// Garments (tags) one billed line expands to: set items give one tag per component garment.
-function garmentsPerUnit(item) {
-  if (item.unit === 'kg') return null;
-  return getSetComponents(item.name);
+// Tags printed per piece: the item's own setting (Settings > Items & Prices), else worked out
+// from the name (Kurta Pajama = 2). Names the tags after the garments when the counts match.
+function tagsPerUnit(item) {
+  if (item.unit === 'kg') return { count: 1, names: null };
+  const parts = getSetComponents(item.name);
+  const explicit = Math.floor(Number(item.tagCount)) || 0;
+  const count = explicit > 0 ? explicit : parts?.length || 1;
+  return { count, names: parts && parts.length === count ? parts : null };
 }
 
 function buildTagList(order, perPiece = true) {
@@ -63,10 +67,10 @@ function buildTagList(order, perPiece = true) {
 
   if (perPiece) {
     let globalCounter = 0;
-    const lineTotal = (item) => pieceCount(item) * (garmentsPerUnit(item)?.length || 1);
+    const lineTotal = (item) => pieceCount(item) * tagsPerUnit(item).count;
     const totalPieces = order.items.reduce((sum, item) => sum + lineTotal(item), 0);
     for (const item of order.items) {
-      const parts = garmentsPerUnit(item);
+      const { names: parts } = tagsPerUnit(item);
       const qty = lineTotal(item);
       for (let p = 1; p <= qty; p += 1) {
         globalCounter += 1;
@@ -91,7 +95,7 @@ function buildTagList(order, perPiece = true) {
         globalIndex: idx + 1,
         globalTotal: order.items.length,
         pieceIndex: 1,
-        pieceTotal: pieceCount(item) * (garmentsPerUnit(item)?.length || 1),
+        pieceTotal: pieceCount(item) * tagsPerUnit(item).count,
         isGroupedLine: true,
         itemName: item.name,
         category: item.category,

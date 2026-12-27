@@ -36,7 +36,7 @@ const localStamp = (date = new Date()) =>
   new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const daysFromNow = (days) => localStamp(new Date(Date.now() + days * 86400000)).slice(0, 10);
 
-function makeCartRow({ catalogId = null, category, name, serviceType, pricePerItem, quantity = 1 }) {
+function makeCartRow({ catalogId = null, category, name, serviceType, pricePerItem, quantity = 1, tagCount }) {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     catalogId,
@@ -45,6 +45,7 @@ function makeCartRow({ catalogId = null, category, name, serviceType, pricePerIt
     quantity,
     serviceType,
     pricePerItem,
+    tagCount,
     status: 'Received',
     notes: '',
   };
@@ -146,6 +147,7 @@ export default function CreateOrderPage() {
           serviceType: g.serviceType,
           pricePerItem: g.price,
           unit: g.unit,
+          tagCount: g.tagCount,
         })),
     [activeService, savedGarments]
   );
@@ -281,6 +283,7 @@ export default function CreateOrderPage() {
               name: entry.name,
               serviceType: entry.serviceType,
               pricePerItem: entry.pricePerItem,
+              tagCount: entry.tagCount,
             }),
           ]
     );
@@ -363,8 +366,9 @@ export default function CreateOrderPage() {
         pickupOrder,
         homeDelivery,
         bagCount: bagGiven ? Math.max(1, Number(bagCount) || 1) : 0,
-        items: items.map(({ category, name, quantity, serviceType, pricePerItem, status, notes, unit, breakdown }) => ({
+        items: items.map(({ category, name, quantity, serviceType, pricePerItem, status, notes, unit, breakdown, tagCount }) => ({
           unit,
+          tagCount,
           breakdown,
           category,
           name,

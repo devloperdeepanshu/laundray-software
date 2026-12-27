@@ -14,6 +14,7 @@ const emptyRow = (serviceType, initial = {}) => ({
   serviceType,
   unit: 'pc',
   price: '',
+  tagCount: '',
   ...initial,
 });
 
@@ -120,7 +121,7 @@ export default function AddGarmentPriceModal({
         </div>
 
         {rows.map((row) => (
-          <div key={row.key} className="grid grid-cols-2 sm:grid-cols-[2fr_1.3fr_1.3fr_1fr_1fr_auto] gap-2 items-center pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div key={row.key} className="grid grid-cols-2 sm:grid-cols-[2fr_1.3fr_1.3fr_1fr_1fr_0.7fr_auto] gap-2 items-center pb-2 border-b border-slate-100 dark:border-slate-800">
             <input required list="garment-names" aria-label="Garment" placeholder="Garment" value={row.name} onChange={(e) => setField(row.key, 'name', e.target.value)} className={INPUT} />
             {selects.map(([field, label, options, setExtra]) => (
               <div key={field} className="flex gap-1">
@@ -137,6 +138,7 @@ export default function AddGarmentPriceModal({
               </div>
             ))}
             <input required={row.unit !== 'count'} disabled={row.unit === 'count'} type="number" min="0" step="any" aria-label="Price" placeholder="Price" value={row.price} onChange={(e) => setField(row.key, 'price', e.target.value)} className={INPUT} />
+            <input type="number" min="1" max="10" aria-label="Tags per piece" title="Tags per piece (empty = automatic)" placeholder="Tags" disabled={row.unit !== 'pc'} value={row.tagCount} onChange={(e) => setField(row.key, 'tagCount', e.target.value)} className={INPUT} />
             <button type="button" aria-label="Remove row" onClick={() => setRows((p) => p.filter((r) => r.key !== row.key))} className="p-2 text-rose-500 justify-self-end">
               <X className="w-4 h-4" />
             </button>

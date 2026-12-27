@@ -15,6 +15,11 @@ const {
 
 const router = express.Router();
 
+function cleanTagCount(value) {
+  const n = Math.floor(Number(value));
+  return n >= 1 ? Math.min(10, n) : undefined;
+}
+
 function cleanBreakdown(list) {
   if (!Array.isArray(list)) return [];
   return list
@@ -172,6 +177,7 @@ router.post('/', requireAuth, async (req, res, next) => {
         status,
         notes: item.notes ? String(item.notes).trim() : '',
         unit: item.unit === 'kg' ? 'kg' : 'pc',
+        tagCount: cleanTagCount(item.tagCount),
         breakdown: cleanBreakdown(item.breakdown),
         updatedAt: new Date(),
       };
@@ -309,6 +315,7 @@ router.put('/:id', requireAuth, async (req, res, next) => {
       order.items = items.map((item, idx) => ({
         _id: item._id || undefined,
         unit: item.unit === 'kg' ? 'kg' : 'pc',
+        tagCount: cleanTagCount(item.tagCount),
         breakdown: cleanBreakdown(item.breakdown),
         category: String(item.category || '').trim().slice(0, 40) || 'Other',
         name: String(item.name || '').trim() || `Item #${idx + 1}`,

@@ -150,20 +150,33 @@ export function getCountGarments(group, saved = []) {
 
 // ---------------------------------------------------------------------------
 // Set items: one billed unit is several garments, so tags are printed per garment
-// (e.g. 1 Kurta Pajama -> a "Kurta" tag + a "Pajama" tag). Edit freely.
+// (e.g. 1 Kurta Pajama -> a "Kurta" tag + a "Pajama" tag). Matching ignores case,
+// "+", "&" and extra spaces, so shop price-list names like "KURTA PAJAMA",
+// "kurta+ pajama" or "SUIT 3 PCS" all work. Edit freely; first match wins.
 // ---------------------------------------------------------------------------
-export const SET_COMPONENTS = {
-  'Kurta Pajama': ['Kurta', 'Pajama'],
-  "Men's Suit (2 Pcs)": ['Coat', 'Pant'],
-  "Men's Suit (3 Pcs)": ['Coat', 'Pant', 'Waistcoat'],
-  'Indowestern Suit': ['Jacket', 'Kurta', 'Pajama'],
-  'Ladies Suit': ['Kameez', 'Salwar', 'Dupatta'],
-  'Ladies Suit (Heavy)': ['Kameez', 'Salwar', 'Dupatta'],
-  Lehenga: ['Lehenga', 'Choli', 'Dupatta'],
-  'Lehenga (Heavy)': ['Lehenga', 'Choli', 'Dupatta'],
-};
+export const SET_RULES = [
+  [/\bsuit 3 (pcs|pc|piece)\b|\b3 (pcs|pc|piece) suit\b|\bthree piece\b/, ['Coat', 'Pant', 'Waistcoat']],
+  [/\bsuit 2 (pcs|pc|piece)\b|\b2 (pcs|pc|piece) suit\b|\btwo piece\b|\bcoat pant\b|\bjodhpuri suit\b/, ['Coat', 'Pant']],
+  [/\bsherwani 2 (pcs|pc|piece)\b/, ['Sherwani', 'Pajama']],
+  [/\bindo ?western suit\b|\bindowestern suit\b/, ['Jacket', 'Kurta', 'Pajama']],
+  [/\bkurta (pajama|pyjama|payjama)\b/, ['Kurta', 'Pajama']],
+  [/\bladies suit\b/, ['Kameez', 'Salwar', 'Dupatta']],
+  [/\blehenga 2 (pcs|pc|piece)\b/, ['Lehenga', 'Choli']],
+  [/\bsaree with blouse\b/, ['Saree', 'Blouse']],
+  [/\bshirt trouser\b/, ['Shirt', 'Trouser']],
+  [/\blehenga chunni\b/, ['Lehenga', 'Chunni']],
+];
+
+function normalizeName(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(SERVICE_SUFFIX_RE, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
 
 export function getSetComponents(itemName) {
-  const clean = String(itemName || '').replace(SERVICE_SUFFIX_RE, '').trim();
-  return SET_COMPONENTS[clean] || null;
+  const clean = normalizeName(itemName);
+  const hit = SET_RULES.find(([re]) => re.test(clean));
+  return hit ? hit[1] : null;
 }

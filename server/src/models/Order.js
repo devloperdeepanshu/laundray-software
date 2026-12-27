@@ -51,6 +51,8 @@ const ClothingItemSchema = new mongoose.Schema(
       default: '',
     },
     unit: { type: String, enum: ['pc', 'kg'], default: 'pc' },
+    // Tags printed per piece of this item (unset = automatic from the item name)
+    tagCount: { type: Number, min: 1, max: 10 },
     // Optional piece count for items billed by weight
     breakdown: {
       type: [{ _id: false, name: { type: String, trim: true }, qty: { type: Number, min: 1 } }],

@@ -42,6 +42,7 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
         serviceType: item?.serviceType,
         unit: item?.unit,
         price: item?.price === '' ? undefined : item?.price,
+        tagCount: item?.tagCount ? Math.min(10, Math.max(1, Math.floor(Number(item.tagCount)) || 1)) : undefined,
       });
     });
     // Validate every row first so a bad row does not leave a half-saved batch
@@ -77,6 +78,11 @@ router.put('/:id', requireAuth, requireOwner, async (req, res, next) => {
     for (const field of ['name', 'group', 'serviceType', 'unit', 'price']) {
       const value = req.body?.[field];
       if (value !== undefined && value !== '') garment[field] = value;
+    }
+    if (req.body && 'tagCount' in req.body) {
+      const n = Math.floor(Number(req.body.tagCount));
+      // Empty clears it, so the tag count goes back to automatic
+      garment.tagCount = n >= 1 ? Math.min(10, n) : undefined;
     }
     garment.nameKey = `${garment.name.toLowerCase()}|${garment.group}`;
     await garment.save();

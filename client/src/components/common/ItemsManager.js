@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Search, Trash2, Save } from 'lucide-react';
 import AddGarmentPriceModal from './AddGarmentPriceModal';
 import { garmentsApi } from '../../services/api';
-import { CATALOG_GROUPS, ORDER_SERVICES } from '../../config/garmentCatalog';
+import { CATALOG_GROUPS, ORDER_SERVICES, getSetComponents } from '../../config/garmentCatalog';
 import { useToast } from '../../context/ToastContext';
 
 const INPUT =
@@ -19,7 +19,8 @@ function ItemRow({ item, groups, services, onSaved, onRemoved }) {
   const { showToast } = useToast();
   const [draft, setDraft] = useState(item);
   const [busy, setBusy] = useState(false);
-  const dirty = ['name', 'group', 'serviceType', 'price'].some((f) => String(draft[f]) !== String(item[f]));
+  const autoTags = getSetComponents(item.name)?.length || 1;
+  const dirty = ['name', 'group', 'serviceType', 'price', 'tagCount'].some((f) => String(draft[f] ?? '') !== String(item[f] ?? ''));
   const set = (field) => (e) => {
     const { value } = e.target;
     setDraft((d) => ({ ...d, [field]: value }));
@@ -54,7 +55,7 @@ function ItemRow({ item, groups, services, onSaved, onRemoved }) {
   };
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-[2fr_1.2fr_1.4fr_1fr_auto] gap-2 items-center py-2 border-t border-slate-100 dark:border-slate-800">
+    <div className="grid grid-cols-2 lg:grid-cols-[2fr_1.2fr_1.4fr_1fr_0.7fr_auto] gap-2 items-center py-2 border-t border-slate-100 dark:border-slate-800">
       <input aria-label="Name" value={draft.name} onChange={set('name')} className={INPUT} />
       <select aria-label="Category" value={draft.group} onChange={set('group')} className={INPUT}>
         {groups.map((g) => (
@@ -78,6 +79,14 @@ function ItemRow({ item, groups, services, onSaved, onRemoved }) {
           <input type="number" min="0" aria-label="Price" value={draft.price} onChange={set('price')} className={INPUT} />
           {item.unit === 'kg' && '/kg'}
         </label>
+      )}
+      {item.unit === 'pc' ? (
+        <label className="flex items-center gap-1 text-[11px] font-bold text-slate-500" title="Tags printed per piece">
+          Tags
+          <input type="number" min="1" max="10" aria-label="Tags per piece" placeholder={String(autoTags)} value={draft.tagCount ?? ''} onChange={set('tagCount')} className={INPUT} />
+        </label>
+      ) : (
+        <span />
       )}
       <div className="flex justify-end gap-1 col-span-2 lg:col-span-1">
         <button type="button" onClick={save} disabled={!dirty || busy} aria-label="Save item" className="p-2 rounded-lg text-blue-600 disabled:opacity-30">
