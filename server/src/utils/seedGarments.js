@@ -2,6 +2,7 @@ const GarmentPrice = require('../models/GarmentPrice');
 const ShopSettings = require('../models/ShopSettings');
 const DEFAULT_GARMENTS = require('../config/defaultGarments.json');
 const SHOP_PRICE_LIST = require('../config/shopPriceList.json');
+const { setTagCount } = require('../config/setComponents');
 
 // Raise this when shopPriceList.json is replaced, so it is loaded again once
 const PRICE_LIST_VERSION = 1;
@@ -48,6 +49,20 @@ async function seedGarments() {
       { key: 'default' },
       { $set: { priceListVersion: PRICE_LIST_VERSION } }
     );
+  }
+
+  // Fill "Tags per piece" once for set items (Suit 3 Pcs = 3, Kurta Pajama = 2, ...).
+  // Anything the shop already set by hand is left alone.
+  if (!settings.tagCountsSeeded) {
+    const unset = await GarmentPrice.find({ unit: 'pc', tagCount: { $exists: false } })
+      .select('name')
+      .lean();
+    const ops = unset
+      .map((g) => ({ id: g._id, count: setTagCount(g.name) }))
+      .filter((x) => x.count)
+      .map((x) => ({ updateOne: { filter: { _id: x.id }, update: { $set: { tagCount: x.count } } } }));
+    if (ops.length) await GarmentPrice.bulkWrite(ops);
+    await ShopSettings.updateOne({ key: 'default' }, { $set: { tagCountsSeeded: true } });
   }
 }
 
