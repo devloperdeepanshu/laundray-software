@@ -4,6 +4,7 @@ import { Printer, Tag, CheckSquare, Square, Layers, Bluetooth, Usb, FastForward,
 import Modal from './Modal';
 import { formatCurrency, formatDate } from '../../config/constants';
 import { useToast } from '../../context/ToastContext';
+import { getSetComponents } from '../../config/garmentCatalog';
 import {
   isWebBluetoothSupported,
   hasGrantedSerialPort,
@@ -50,24 +51,33 @@ function pieceCount(item) {
   return (item.breakdown || []).reduce((n, b) => n + b.qty, 0) || 1;
 }
 
+// Garments (tags) one billed line expands to: set items give one tag per component garment.
+function garmentsPerUnit(item) {
+  if (item.unit === 'kg') return null;
+  return getSetComponents(item.name);
+}
+
 function buildTagList(order, perPiece = true) {
   if (!order?.items?.length) return [];
   const tags = [];
 
   if (perPiece) {
     let globalCounter = 0;
-    const totalPieces = order.items.reduce((sum, item) => sum + pieceCount(item), 0);
+    const lineTotal = (item) => pieceCount(item) * (garmentsPerUnit(item)?.length || 1);
+    const totalPieces = order.items.reduce((sum, item) => sum + lineTotal(item), 0);
     for (const item of order.items) {
-      const qty = pieceCount(item);
+      const parts = garmentsPerUnit(item);
+      const qty = lineTotal(item);
       for (let p = 1; p <= qty; p += 1) {
         globalCounter += 1;
+        const partName = parts ? parts[(p - 1) % parts.length] : null;
         tags.push({
           key: `${item._id || item.name}-${p}`,
           globalIndex: globalCounter,
           globalTotal: totalPieces,
           pieceIndex: p,
           pieceTotal: qty,
-          itemName: item.name,
+          itemName: partName || item.name,
           category: item.category,
           serviceType: item.serviceType,
           notes: item.notes || '',
@@ -81,7 +91,7 @@ function buildTagList(order, perPiece = true) {
         globalIndex: idx + 1,
         globalTotal: order.items.length,
         pieceIndex: 1,
-        pieceTotal: pieceCount(item),
+        pieceTotal: pieceCount(item) * (garmentsPerUnit(item)?.length || 1),
         isGroupedLine: true,
         itemName: item.name,
         category: item.category,

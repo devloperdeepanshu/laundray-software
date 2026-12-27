@@ -147,3 +147,23 @@ export function getCountGarments(group, saved = []) {
   });
   return [...new Set(names)];
 }
+
+// ---------------------------------------------------------------------------
+// Set items: one billed unit is several garments, so tags are printed per garment
+// (e.g. 1 Kurta Pajama -> a "Kurta" tag + a "Pajama" tag). Edit freely.
+// ---------------------------------------------------------------------------
+export const SET_COMPONENTS = {
+  'Kurta Pajama': ['Kurta', 'Pajama'],
+  "Men's Suit (2 Pcs)": ['Coat', 'Pant'],
+  "Men's Suit (3 Pcs)": ['Coat', 'Pant', 'Waistcoat'],
+  'Indowestern Suit': ['Jacket', 'Kurta', 'Pajama'],
+  'Ladies Suit': ['Kameez', 'Salwar', 'Dupatta'],
+  'Ladies Suit (Heavy)': ['Kameez', 'Salwar', 'Dupatta'],
+  Lehenga: ['Lehenga', 'Choli', 'Dupatta'],
+  'Lehenga (Heavy)': ['Lehenga', 'Choli', 'Dupatta'],
+};
+
+export function getSetComponents(itemName) {
+  const clean = String(itemName || '').replace(SERVICE_SUFFIX_RE, '').trim();
+  return SET_COMPONENTS[clean] || null;
+}
