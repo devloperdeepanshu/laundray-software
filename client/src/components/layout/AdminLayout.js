@@ -151,7 +151,7 @@ export default function AdminLayout() {
           {/* Left: Brand + Live Date/Time */}
           <div className="flex items-center gap-4 shrink-0">
             <div className="flex items-center gap-2">
-              <Logo size={26} tone="light" subtitle={false} className="w-[88px]" />
+              <Logo size={26} tone="light" subtitle={false} />
               <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-lime-400 text-[#0F2557] uppercase">
                 Hisar
               </span>
