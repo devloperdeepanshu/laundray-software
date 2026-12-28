@@ -1,5 +1,5 @@
 import React from 'react';
-import { LogoMark } from './components/common/Logo';
+import Logo from './components/common/Logo';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -24,7 +24,7 @@ function ProtectedAdminRoute({ children }) {
     return (
       <div className="min-h-app flex items-center justify-center bg-[#F5F8FC] dark:bg-[#0B1120]">
         <div className="flex flex-col items-center gap-3">
-          <LogoMark size={64} className="animate-pulse" />
+          <Logo size={44} tone="dark" subtitle={false} className="animate-pulse" />
           <p className="text-xs font-semibold text-slate-500">Loading Xpress Laundry...</p>
         </div>
       </div>

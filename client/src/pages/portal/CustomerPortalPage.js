@@ -224,7 +224,7 @@ export default function CustomerPortalPage() {
           {/* Nav */}
           <div className="flex items-center justify-between gap-3 py-3">
             <Link to="/" className="flex items-center" aria-label="Xpress Laundry home">
-              <Logo size={44} tone="light" />
+              <Logo size={34} tone="light" />
               <span className="ml-2 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-lime-400 text-[#0F2557] uppercase self-start mt-1">
                 {SHOP_CONFIG.city}
               </span>

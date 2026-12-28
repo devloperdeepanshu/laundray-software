@@ -73,7 +73,7 @@ export default function AdminLoginPage() {
           className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/20"
         >
           <div className="mb-6 space-y-3">
-            <Logo size={52} tone="dark" />
+            <Logo size={44} tone="dark" />
             <div>
               <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Staff Sign In
