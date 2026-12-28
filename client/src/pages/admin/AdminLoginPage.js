@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Sparkles,
   Lock,
   Mail,
   ArrowRight,
@@ -14,6 +13,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { SHOP_CONFIG } from '../../config/shopConfig';
+import Logo from '../../components/common/Logo';
 import ServerConfigModal from '../../components/common/ServerConfigModal';
 
 export default function AdminLoginPage() {
@@ -72,16 +72,14 @@ export default function AdminLoginPage() {
           animate={{ opacity: 1, y: 0 }}
           className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/20"
         >
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0F2557] to-teal-500 flex items-center justify-center text-lime-300 shadow-glow">
-              <Sparkles className="w-6 h-6" />
-            </div>
+          <div className="mb-6 space-y-3">
+            <Logo size={52} tone="dark" />
             <div>
               <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                {SHOP_CONFIG.shortName} {SHOP_CONFIG.city} — Admin
+                Staff Sign In
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Sign in to manage orders, customers & garments
+                Manage orders, customers &amp; garments
               </p>
             </div>
           </div>

@@ -1,6 +1,6 @@
 export const SHOP_CONFIG = {
-  name: 'Xpress Laundry & Drycleaners',
-  shortName: 'Xpress',
+  name: 'Express Laundry & Drycleaners',
+  shortName: 'Express',
   city: 'Hisar',
   fullLocation: 'Hisar, Haryana',
   tagline: 'Drycleaning • Wet Cleaning • Laundry • Steam Iron',

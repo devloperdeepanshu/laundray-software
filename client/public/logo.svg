@@ -1,26 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Xpress Laundry and Drycleaners">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Express Laundry">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0F2557"/>
-      <stop offset="1" stop-color="#1D4ED8"/>
+      <stop offset="1" stop-color="#1D6FE8"/>
     </linearGradient>
-    <linearGradient id="water" x1="0" y1="0" x2="1" y2="0">
+    <linearGradient id="fresh" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#A3E635"/>
       <stop offset="1" stop-color="#2DD4BF"/>
     </linearGradient>
-    <clipPath id="drum"><circle cx="276" cy="268" r="128"/></clipPath>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <!-- speed lines: express service -->
-  <g stroke="url(#water)" stroke-width="22" stroke-linecap="round">
-    <path d="M50 214h62M34 268h74M50 322h62"/>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  
+  <!-- bold E, leaning forward for speed -->
+  <g transform="skewX(-8) translate(70 0)">
+    <rect x="132" y="108" width="62" height="296" rx="26" fill="#fff"/>
+    <rect x="132" y="108" width="196" height="62" rx="26" fill="#fff"/>
+    <rect x="132" y="225" width="160" height="62" rx="26" fill="url(#fresh)"/>
+    <rect x="132" y="342" width="196" height="62" rx="26" fill="#fff"/>
   </g>
-  <!-- washing drum -->
-  <circle cx="276" cy="268" r="128" fill="#fff"/>
-  <path clip-path="url(#drum)" fill="url(#water)" d="M140 292c36-34 74-34 112-8s80 30 164-22v150H140z"/>
-  <circle cx="276" cy="268" r="142" fill="none" stroke="#fff" stroke-width="28"/>
-  <!-- shirt -->
-  <path fill="#0F2557" d="M243 190l-52 26 19 44 24-10v86h84v-86l24 10 19-44-52-26c-10 24-56 24-66 0z"/>
-  <!-- sparkle: clean -->
-  <path fill="#A3E635" d="M424 52c7 33 17 43 50 50-33 7-43 17-50 50-7-33-17-43-50-50 33-7 43-17 50-50z"/>
+  <!-- speed streaks -->
+  <g stroke="url(#fresh)" stroke-width="16" stroke-linecap="round" opacity=".9">
+    <path d="M52 190h44M52 256h30M52 322h44"/>
+  </g>
+  <!-- clean sparkle -->
+  <path fill="#A3E635" d="M418 66c5 25 13 33 38 38-25 5-33 13-38 38-5-25-13-33-38-38 25-5 33-13 38-38z"/>
 </svg>

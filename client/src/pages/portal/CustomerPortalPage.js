@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Sparkles,
   Search,
   Phone,
   Hash,
@@ -30,6 +29,7 @@ import { getSocket } from '../../services/socket';
 import { ORDER_SERVICES, KG_CATEGORY } from '../../config/garmentCatalog';
 import { useTheme } from '../../context/ThemeContext';
 import { SHOP_CONFIG } from '../../config/shopConfig';
+import Logo from '../../components/common/Logo';
 import {
   ITEM_STATUSES,
   formatCurrency,
@@ -223,23 +223,11 @@ export default function CustomerPortalPage() {
         <div className="max-w-5xl mx-auto relative z-10">
           {/* Nav */}
           <div className="flex items-center justify-between gap-3 py-3">
-            <Link to="/" className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-lime-400 to-teal-400 flex items-center justify-center shadow-lg">
-                <Sparkles className="w-5 h-5 text-[#0F2557]" />
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-extrabold text-lg tracking-tight leading-none">
-                    XPRESS
-                  </span>
-                  <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-lime-400 text-[#0F2557] uppercase">
-                    Hisar
-                  </span>
-                </div>
-                <span className="text-[11px] text-sky-100/85 font-medium block mt-0.5">
-                  Laundry & Drycleaners
-                </span>
-              </div>
+            <Link to="/" className="flex items-center" aria-label="Express Laundry home">
+              <Logo size={44} tone="light" />
+              <span className="ml-2 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-lime-400 text-[#0F2557] uppercase self-start mt-1">
+                {SHOP_CONFIG.city}
+              </span>
             </Link>
 
             <div className="flex items-center gap-2">
@@ -293,12 +281,37 @@ export default function CustomerPortalPage() {
             </span>
           </div>
 
-          <div className="mt-5 text-center max-w-2xl mx-auto">
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-              {SHOP_CONFIG.name}
+          <div className="mt-6 text-center max-w-2xl mx-auto">
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+              Fresh. Clean. <span className="text-lime-300">Express.</span>
             </h1>
-            <p className="text-xs sm:text-sm text-sky-100/90 mt-2 font-medium">
-              {SHOP_CONFIG.tagline} · <span className="text-lime-300 font-bold">{SHOP_CONFIG.city}</span>
+            <p className="text-sm sm:text-base text-sky-100/90 mt-3 font-medium">
+              Dry cleaning, laundry &amp; steam iron — picked up from your door and back in 24 hours.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <a
+                href="#track-order"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-lime-400 text-[#0F2557] text-sm font-extrabold shadow-lg hover:bg-lime-300 transition-colors"
+              >
+                <Search className="w-4 h-4" />
+                Track my order
+              </a>
+              {shopWhatsApp && (
+                <a
+                  href={`https://wa.me/${shopWhatsApp}?text=${encodeURIComponent(
+                    `Hello ${SHOP_CONFIG.name}, I would like to book a pickup.`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white/15 border border-white/25 text-white text-sm font-bold hover:bg-white/25 transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Book a pickup
+                </a>
+              )}
+            </div>
+            <p className="text-[11px] text-sky-100/70 mt-4 font-semibold tracking-wide">
+              {SHOP_CONFIG.tagline} · {SHOP_CONFIG.city}
             </p>
           </div>
         </div>
@@ -308,9 +321,10 @@ export default function CustomerPortalPage() {
       <main className="flex-1 px-4 sm:px-6 -mt-9 relative z-20 max-w-5xl w-full mx-auto pb-12 space-y-8">
         {/* Floating Order Tracking Card */}
         <motion.div
+          id="track-order"
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-card border border-slate-100 dark:border-slate-800 space-y-4"
+          className="scroll-mt-4 bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-card border border-slate-100 dark:border-slate-800 space-y-4"
         >
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
@@ -749,7 +763,7 @@ export default function CustomerPortalPage() {
           </div>
         </section>
 
-        {/* Official Xpress Rate Card */}
+        {/* Official Express Rate Card */}
         <section
           id="xpress-rate-card"
           className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-100 dark:border-slate-800 shadow-card space-y-5"
@@ -758,7 +772,7 @@ export default function CustomerPortalPage() {
             <div>
               <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <Tag className="w-5 h-5 text-teal-600" />
-                Xpress Hisar — Official Price List
+                Express Laundry, Hisar — Official Price List
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Transparent rates for Men&apos;s Wear, Women&apos;s Wear, Household, Shoes, Bags,
@@ -809,6 +823,9 @@ export default function CustomerPortalPage() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 py-6 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex justify-center mb-3">
+          <Logo size={34} tone="dark" />
+        </div>
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-teal-600" />

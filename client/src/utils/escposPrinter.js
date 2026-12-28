@@ -463,7 +463,7 @@ export function buildMiniReceiptEscPos(order, { mode = 'invoice', lineWidth = 32
   }
 
   push(ESC, 0x61, 0x01);
-  text('Thank you for choosing Xpress Hisar!\n');
+  text('Thank you for choosing Express Laundry!\n');
   push(ESC, 0x64, 3);
   push(GS, 0x56, 0x42, 0x00);
   return new Uint8Array(chunks);

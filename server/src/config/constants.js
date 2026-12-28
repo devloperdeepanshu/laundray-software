@@ -78,7 +78,7 @@ const ORDER_STATUSES = [
 
 const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Online'];
 
-// Default base prices matching Xpress Laundry & Drycleaners (Hisar) rate card
+// Default base prices matching Express Laundry & Drycleaners (Hisar) rate card
 const CATEGORY_BASE_PRICES = {
   Shirt: 100,
   'T-Shirt': 100,
@@ -146,8 +146,8 @@ function getSuggestedPrice(category, serviceType) {
 }
 
 const SHOP_INFO = {
-  name: 'Xpress Laundry & Drycleaners',
-  shortName: 'Xpress Hisar',
+  name: 'Express Laundry & Drycleaners',
+  shortName: 'Express Laundry',
   tagline: 'Drycleaning • Wet Cleaning • Laundry • Steam Iron',
   city: 'Hisar, Haryana',
   ratingText: '5★ Rated on Google · 100+ Happy Customers',

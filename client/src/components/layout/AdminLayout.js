@@ -1,3 +1,4 @@
+import Logo from '../common/Logo';
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -9,7 +10,6 @@ import {
   Moon,
   Sun,
   LogOut,
-  Sparkles,
   ExternalLink,
   Server,
   ShieldCheck,
@@ -150,18 +150,11 @@ export default function AdminLayout() {
         <div className="px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
           {/* Left: Brand + Live Date/Time */}
           <div className="flex items-center gap-4 shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-lime-400 to-teal-400 flex items-center justify-center shadow">
-                <Sparkles className="w-5 h-5 text-[#0F2557]" />
-              </div>
-              <div>
-                <h1 className="text-sm sm:text-base font-extrabold tracking-tight leading-none">
-                  XPRESS <span className="text-lime-300 text-[11px]">HISAR</span>
-                </h1>
-                <p className="text-[10px] text-sky-100/80 font-medium mt-0.5 hidden sm:block">
-                  Laundry & Drycleaners
-                </p>
-              </div>
+            <div className="flex items-center gap-2">
+              <Logo size={36} tone="light" subtitle={false} />
+              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-lime-400 text-[#0F2557] uppercase">
+                Hisar
+              </span>
             </div>
 
             <div className="hidden xl:flex flex-col pl-4 border-l border-white/20 text-[11px] leading-tight">
@@ -335,7 +328,7 @@ export default function AdminLayout() {
           </div>
 
           <div className="p-3 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-400 text-center">
-            Xpress Laundry OS · Hisar
+            Express Laundry · Hisar
           </div>
         </aside>
 )}

@@ -5,6 +5,16 @@ const { createApp } = require('./app');
 const { connectDatabase } = require('./config/db');
 const { setIO } = require('./utils/realtime');
 const { seedIfEmpty } = require('./seed/seedData');
+const ShopSettings = require('./models/ShopSettings');
+
+// The shop is now called "Express": fix the name already saved in settings (runs harmlessly every start)
+async function renameXpressToExpress() {
+  const settings = await ShopSettings.getSettings();
+  if (/\bxpress\b/i.test(settings.shopName || '')) {
+    settings.shopName = settings.shopName.replace(/\bxpress\b/gi, (m) => (m === m.toUpperCase() ? 'EXPRESS' : 'Express'));
+    await settings.save();
+  }
+}
 const { autoRestoreWhatsAppIfLinked } = require('./utils/whatsappClient');
 
 const PORT = process.env.PORT || 5000;
@@ -12,6 +22,7 @@ const PORT = process.env.PORT || 5000;
 async function startServer() {
   await connectDatabase();
   await seedIfEmpty();
+  await renameXpressToExpress();
 
   const app = createApp();
   const server = http.createServer(app);

@@ -50,7 +50,7 @@ function createApp() {
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
-      service: 'Xpress Laundry & Drycleaners API (Hisar)',
+      service: 'Express Laundry & Drycleaners API (Hisar)',
       timestamp: new Date().toISOString(),
     });
   });

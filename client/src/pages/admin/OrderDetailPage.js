@@ -499,7 +499,7 @@ export default function OrderDetailPage() {
             <div>
               <span className="text-slate-400 block text-[11px]">Order Type</span>
               <span className="font-bold text-slate-800 dark:text-slate-100">
-                Xpress Store / Pickup
+                Express Store / Pickup
               </span>
             </div>
             <div>
