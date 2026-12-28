@@ -223,7 +223,7 @@ export default function CustomerPortalPage() {
         <div className="max-w-5xl mx-auto relative z-10">
           {/* Nav */}
           <div className="flex items-center justify-between gap-3 py-3">
-            <Link to="/" className="flex items-center" aria-label="Express Laundry home">
+            <Link to="/" className="flex items-center" aria-label="Xpress Laundry home">
               <Logo size={44} tone="light" />
               <span className="ml-2 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-lime-400 text-[#0F2557] uppercase self-start mt-1">
                 {SHOP_CONFIG.city}
@@ -283,7 +283,7 @@ export default function CustomerPortalPage() {
 
           <div className="mt-6 text-center max-w-2xl mx-auto">
             <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-              Fresh. Clean. <span className="text-lime-300">Express.</span>
+              Fresh. Clean. <span className="text-lime-300">Xpress.</span>
             </h1>
             <p className="text-sm sm:text-base text-sky-100/90 mt-3 font-medium">
               Dry cleaning, laundry &amp; steam iron — picked up from your door and back in 24 hours.
@@ -763,7 +763,7 @@ export default function CustomerPortalPage() {
           </div>
         </section>
 
-        {/* Official Express Rate Card */}
+        {/* Official Xpress Rate Card */}
         <section
           id="xpress-rate-card"
           className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-100 dark:border-slate-800 shadow-card space-y-5"
@@ -772,7 +772,7 @@ export default function CustomerPortalPage() {
             <div>
               <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <Tag className="w-5 h-5 text-teal-600" />
-                Express Laundry, Hisar — Official Price List
+                Xpress Laundry, Hisar — Official Price List
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Transparent rates for Men&apos;s Wear, Women&apos;s Wear, Household, Shoes, Bags,

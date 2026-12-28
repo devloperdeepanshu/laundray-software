@@ -328,7 +328,7 @@ export default function AdminLayout() {
           </div>
 
           <div className="p-3 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-400 text-center">
-            Express Laundry · Hisar
+            Xpress Laundry · Hisar
           </div>
         </aside>
 )}

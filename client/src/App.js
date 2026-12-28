@@ -25,7 +25,7 @@ function ProtectedAdminRoute({ children }) {
       <div className="min-h-app flex items-center justify-center bg-[#F5F8FC] dark:bg-[#0B1120]">
         <div className="flex flex-col items-center gap-3">
           <LogoMark size={64} className="animate-pulse" />
-          <p className="text-xs font-semibold text-slate-500">Loading Express Laundry...</p>
+          <p className="text-xs font-semibold text-slate-500">Loading Xpress Laundry...</p>
         </div>
       </div>
     );

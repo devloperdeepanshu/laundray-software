@@ -9,7 +9,7 @@ const ShopSettingsSchema = new mongoose.Schema(
     },
     shopName: {
       type: String,
-      default: 'Express Laundry & Drycleaners',
+      default: 'Xpress Laundry & Drycleaners',
       trim: true,
     },
     adminWhatsappNumber: {

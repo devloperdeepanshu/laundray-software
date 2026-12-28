@@ -75,7 +75,7 @@ function buildOrderStatusMessage(
   order,
   { settings, itemChanged = null, eventType = 'status_update', trackingBaseUrl = '' } = {}
 ) {
-  const shopName = (settings?.shopName || 'Express Laundry & Drycleaners').toUpperCase();
+  const shopName = (settings?.shopName || 'Xpress Laundry & Drycleaners').toUpperCase();
   const items = order.items || [];
   const totalItems = items.length;
   const readyItems = items.filter(
@@ -175,7 +175,7 @@ function buildOrderStatusMessage(
   if (order.status === 'Delivered') {
     lines.push(`⭐ _Loved our service? Rate us 5★ on Google!_`);
   } else {
-    lines.push(`🙏 _Thank you for choosing Express Laundry, Hisar!_`);
+    lines.push(`🙏 _Thank you for choosing Xpress Laundry, Hisar!_`);
   }
 
   return lines.join('\n');

@@ -7,11 +7,11 @@ const { setIO } = require('./utils/realtime');
 const { seedIfEmpty } = require('./seed/seedData');
 const ShopSettings = require('./models/ShopSettings');
 
-// The shop is now called "Express": fix the name already saved in settings (runs harmlessly every start)
-async function renameXpressToExpress() {
+// The shop name is "Xpress" (X + press). Undo an accidental "Express ..." saved in settings.
+async function fixShopName() {
   const settings = await ShopSettings.getSettings();
-  if (/\bxpress\b/i.test(settings.shopName || '')) {
-    settings.shopName = settings.shopName.replace(/\bxpress\b/gi, (m) => (m === m.toUpperCase() ? 'EXPRESS' : 'Express'));
+  if (/^express laundry/i.test(settings.shopName || '')) {
+    settings.shopName = settings.shopName.replace(/^express/i, (m) => (m === m.toUpperCase() ? 'XPRESS' : 'Xpress'));
     await settings.save();
   }
 }
@@ -22,7 +22,7 @@ const PORT = process.env.PORT || 5000;
 async function startServer() {
   await connectDatabase();
   await seedIfEmpty();
-  await renameXpressToExpress();
+  await fixShopName();
 
   const app = createApp();
   const server = http.createServer(app);
