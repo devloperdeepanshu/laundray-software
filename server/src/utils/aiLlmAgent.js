@@ -25,7 +25,7 @@ const PROVIDER_DEFAULTS = {
   },
   gemini: {
     url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-    model: 'gemini-2.0-flash',
+    model: 'gemini-2.5-flash',
     envKey: 'GEMINI_API_KEY',
   },
   openrouter: {
@@ -180,7 +180,16 @@ const TOOL_DEFINITIONS = [
     function: {
       name: 'get_dashboard_stats',
       description: 'Get live shop stats: today orders, today revenue, monthly revenue, ready for pickup count, pending dues.',
-      parameters: { type: 'object', properties: {} },
+      parameters: {
+        type: 'object',
+        properties: {
+          scope: {
+            type: 'string',
+            enum: ['all', 'today', 'revenue'],
+            description: 'Stats scope to retrieve (use "all" by default)',
+          },
+        },
+      },
     },
   },
   {
@@ -570,11 +579,16 @@ function resolveActiveProviderConfig(settings) {
     endpoint = base.endsWith('/chat/completions') ? base : `${base}/v1/chat/completions`;
   }
 
+  let selectedModel = String(settings?.aiModel || '').trim() || defaults.model;
+  if (provider === 'gemini' && selectedModel === 'gemini-2.0-flash') {
+    selectedModel = 'gemini-2.5-flash';
+  }
+
   return {
     provider,
     endpoint,
     apiKey: finalKey,
-    model: settings?.aiModel || defaults.model,
+    model: selectedModel,
   };
 }
 
@@ -601,10 +615,13 @@ async function runConversationalAiAgent({ prompt, admin, context = null, trackin
   ].join(' ');
 
   const historyMessages = Array.isArray(context?.history)
-    ? context.history.slice(-8).map((m) => ({
-        role: m.role === 'assistant' ? 'assistant' : 'user',
-        content: String(m.content || ''),
-      }))
+    ? context.history
+        .slice(-8)
+        .filter((m) => String(m?.content || '').trim().length > 0)
+        .map((m) => ({
+          role: m.role === 'assistant' ? 'assistant' : 'user',
+          content: String(m.content || '').trim(),
+        }))
     : [];
 
   const messages = [
@@ -637,7 +654,12 @@ async function runConversationalAiAgent({ prompt, admin, context = null, trackin
 
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(payload.error?.message || `LLM provider HTTP ${response.status}`);
+        const errObj = Array.isArray(payload) ? payload[0]?.error : payload?.error;
+        const errMsg =
+          errObj?.message ||
+          payload?.message ||
+          `LLM provider HTTP ${response.status}`;
+        throw new Error(errMsg);
       }
 
       const assistantMsg = payload.choices?.[0]?.message;
@@ -665,6 +687,7 @@ async function runConversationalAiAgent({ prompt, admin, context = null, trackin
           messages.push({
             role: 'tool',
             tool_call_id: tc.id,
+            name: fnName,
             content: JSON.stringify(toolResult),
           });
         }

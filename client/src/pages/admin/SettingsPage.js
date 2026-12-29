@@ -643,7 +643,7 @@ export default function SettingsPage() {
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold"
             >
               <option value="groq">Groq — Llama 3.3 70B (Free & Ultra-Fast)</option>
-              <option value="gemini">Google Gemini 2.0 Flash (Free Tier)</option>
+              <option value="gemini">Google Gemini 2.5 Flash (Free Tier)</option>
               <option value="openrouter">OpenRouter (Free Models)</option>
               <option value="ollama">Ollama (Localhost Free — No Key)</option>
               <option value="inhouse">Built-In Xpress NLP (No External API)</option>
@@ -684,7 +684,7 @@ export default function SettingsPage() {
                   waSettings.aiProvider === 'groq'
                     ? 'llama-3.3-70b-versatile'
                     : waSettings.aiProvider === 'gemini'
-                    ? 'gemini-2.0-flash'
+                    ? 'gemini-2.5-flash'
                     : waSettings.aiProvider === 'openrouter'
                     ? 'meta-llama/llama-3.3-70b-instruct:free'
                     : 'llama3.2'

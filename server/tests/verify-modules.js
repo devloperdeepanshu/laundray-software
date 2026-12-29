@@ -186,8 +186,13 @@ async function runVerification() {
 
   console.log('8. Verifying ChatGPT-style Multi-Provider LLM Tool Definitions...');
   assert.strictEqual(TOOL_DEFINITIONS.length, 9);
+  for (const tool of TOOL_DEFINITIONS) {
+    const props = tool.function?.parameters?.properties;
+    assert(props && Object.keys(props).length > 0, `Tool ${tool.function?.name} must have non-empty properties for Gemini compatibility`);
+  }
   assert(PROVIDER_DEFAULTS.groq && PROVIDER_DEFAULTS.groq.url.includes('groq.com'));
   assert(PROVIDER_DEFAULTS.gemini && PROVIDER_DEFAULTS.gemini.url.includes('generativelanguage.googleapis.com'));
+  assert.strictEqual(PROVIDER_DEFAULTS.gemini.model, 'gemini-2.5-flash');
 
   console.log('ALL MODULE & DOMAIN VERIFICATION CHECKS PASSED!');
 }
