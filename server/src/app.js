@@ -10,6 +10,7 @@ const orderRoutes = require('./routes/orders');
 const portalRoutes = require('./routes/portal');
 const settingsRoutes = require('./routes/settings');
 const garmentRoutes = require('./routes/garments');
+const agentRoutes = require('./routes/agent');
 
 function createApp() {
   const app = express();
@@ -62,6 +63,7 @@ function createApp() {
   app.use('/api/portal', portalRoutes);
   app.use('/api/settings', settingsRoutes);
   app.use('/api/garments', garmentRoutes);
+  app.use('/api/agent', agentRoutes);
 
   // 404 handler
   app.use((req, res) => {

@@ -13,6 +13,12 @@ const {
   buildWaMeUrl,
 } = require('../src/utils/whatsapp');
 const {
+  classifyIntent,
+  parseGarmentItemsFromPrompt,
+  extractOrderId,
+  extractMobile,
+} = require('../src/utils/aiAgentEngine');
+const {
   getSuggestedPrice,
   CLOTHING_CATEGORIES,
   ACTIVE_SERVICE_TYPES,
@@ -147,6 +153,29 @@ async function runVerification() {
 
   const waUrl = buildWaMeUrl('919876543210', msg);
   assert(waUrl.startsWith('https://wa.me/919876543210?text='));
+
+  console.log('7. Verifying in-house AI Agent NLP parser & intent classification...');
+  assert.strictEqual(extractOrderId('Mark XP-10007 ready'), 'XP-10007');
+  assert.strictEqual(extractMobile('Create order for Aarav 9876543210'), '9876543210');
+  assert.strictEqual(
+    classifyIntent('Create order for Rahul 9876543210 with 2 shirt wash & iron'),
+    'CREATE_ORDER'
+  );
+  assert.strictEqual(classifyIntent('Show pending payment orders'), 'LIST_ORDERS');
+  assert.strictEqual(classifyIntent('Find order XP-10001'), 'FIND_ORDER');
+  assert.strictEqual(classifyIntent('Mark XP-10001 as Ready for Pickup'), 'UPDATE_STATUS');
+  assert.strictEqual(classifyIntent("Today's revenue"), 'DASHBOARD_STATS');
+  const parsedItems = parseGarmentItemsFromPrompt(
+    '2 formal shirt wash & iron aur 1 blazer dry clean, 1 saree steam iron'
+  );
+  assert.strictEqual(parsedItems.length, 3);
+  assert.strictEqual(parsedItems[0].category, 'Shirt');
+  assert.strictEqual(parsedItems[0].quantity, 2);
+  assert.strictEqual(parsedItems[1].category, 'Blazer');
+  assert.strictEqual(parsedItems[1].serviceType, 'Dry Cleaning');
+  assert.strictEqual(parsedItems[2].category, 'Saree');
+  assert.strictEqual(parsedItems[2].serviceType, 'Steam Iron');
+  assert.strictEqual(parsedItems[2].pricePerItem, 70);
 
   console.log('ALL MODULE & DOMAIN VERIFICATION CHECKS PASSED!');
 }

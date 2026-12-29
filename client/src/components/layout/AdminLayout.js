@@ -14,6 +14,7 @@ import {
   Server,
   ShieldCheck,
   Search,
+  Bot,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -29,6 +30,10 @@ const SIDEBAR_GROUPS = [
   {
     section: 'LAUNDRY POS',
     items: [{ to: '/admin/orders/new', label: 'Order & Billing', icon: PlusCircle }],
+  },
+  {
+    section: 'AI ASSISTANT',
+    items: [{ to: '/admin/agent', label: 'AI Agent', icon: Bot }],
   },
   {
     section: 'ORDERS',
@@ -237,6 +242,14 @@ export default function AdminLayout() {
 
           {/* Right Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <NavLink
+              to="/admin/agent"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-[#0F2557] text-xs font-extrabold shadow-sm transition-colors"
+              title="Open In-House AI Agent"
+            >
+              <Bot className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">AI Agent</span>
+            </NavLink>
             <NavLink
               to="/"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition-colors"

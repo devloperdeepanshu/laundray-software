@@ -128,6 +128,11 @@ export const settingsApi = {
   disconnectWhatsApp: () => api.post('/settings/whatsapp/disconnect').then((r) => r.data),
 };
 
+export const agentApi = {
+  sendPrompt: (prompt, context = null) =>
+    api.post('/agent/prompt', { prompt, context }).then((r) => r.data),
+};
+
 export const portalApi = {
   getCatalog: () => api.get('/portal/catalog').then((r) => r.data),
   trackOrder: (orderId) =>

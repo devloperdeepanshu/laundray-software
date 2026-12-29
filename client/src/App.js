@@ -15,6 +15,7 @@ import OrdersPage from './pages/admin/OrdersPage';
 import CreateOrderPage from './pages/admin/CreateOrderPage';
 import OrderDetailPage from './pages/admin/OrderDetailPage';
 import SettingsPage from './pages/admin/SettingsPage';
+import AiAgentPage from './pages/admin/AiAgentPage';
 import CustomerPortalPage from './pages/portal/CustomerPortalPage';
 
 function ProtectedAdminRoute({ children }) {
@@ -66,6 +67,7 @@ function AppRoutes() {
         <Route path="orders/:id" element={<OrderDetailPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
+        <Route path="agent" element={<AiAgentPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
 
