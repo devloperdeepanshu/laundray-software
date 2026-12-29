@@ -12,6 +12,20 @@ const settingsRoutes = require('./routes/settings');
 const garmentRoutes = require('./routes/garments');
 const agentRoutes = require('./routes/agent');
 
+// Set to false in code to restore live MongoDB reads/writes (no database records are modified).
+const DATABASE_HIDE_LOCK = true;
+
+function blockWhenDatabaseDisconnected(req, res, next) {
+  if (DATABASE_HIDE_LOCK) {
+    return res.status(503).json({
+      code: 'DB_DISCONNECTED',
+      databaseConnected: false,
+      message: 'Database is not connected. No data available.',
+    });
+  }
+  return next();
+}
+
 function createApp() {
   const app = express();
 
@@ -51,19 +65,20 @@ function createApp() {
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
+      databaseConnected: !DATABASE_HIDE_LOCK,
       service: 'Xpress Laundry & Drycleaners API (Hisar)',
       timestamp: new Date().toISOString(),
     });
   });
 
-  app.use('/api/auth', authRoutes);
-  app.use('/api/dashboard', dashboardRoutes);
-  app.use('/api/customers', customerRoutes);
-  app.use('/api/orders', orderRoutes);
-  app.use('/api/portal', portalRoutes);
-  app.use('/api/settings', settingsRoutes);
-  app.use('/api/garments', garmentRoutes);
-  app.use('/api/agent', agentRoutes);
+  app.use('/api/auth', blockWhenDatabaseDisconnected, authRoutes);
+  app.use('/api/dashboard', blockWhenDatabaseDisconnected, dashboardRoutes);
+  app.use('/api/customers', blockWhenDatabaseDisconnected, customerRoutes);
+  app.use('/api/orders', blockWhenDatabaseDisconnected, orderRoutes);
+  app.use('/api/portal', blockWhenDatabaseDisconnected, portalRoutes);
+  app.use('/api/settings', blockWhenDatabaseDisconnected, settingsRoutes);
+  app.use('/api/garments', blockWhenDatabaseDisconnected, garmentRoutes);
+  app.use('/api/agent', blockWhenDatabaseDisconnected, agentRoutes);
 
   // 404 handler
   app.use((req, res) => {

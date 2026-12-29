@@ -17,6 +17,9 @@ import OrderDetailPage from './pages/admin/OrderDetailPage';
 import SettingsPage from './pages/admin/SettingsPage';
 import AiAgentPage from './pages/admin/AiAgentPage';
 import CustomerPortalPage from './pages/portal/CustomerPortalPage';
+import DatabaseDisconnectedModal, {
+  DATABASE_HIDE_LOCK,
+} from './components/common/DatabaseDisconnectedModal';
 
 function ProtectedAdminRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -83,7 +86,7 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <AppRoutes />
+            {DATABASE_HIDE_LOCK ? <DatabaseDisconnectedModal /> : <AppRoutes />}
           </BrowserRouter>
         </AuthProvider>
       </ToastProvider>
