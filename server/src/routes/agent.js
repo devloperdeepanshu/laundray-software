@@ -1,6 +1,6 @@
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
-const { processAgentPrompt } = require('../utils/aiAgentEngine');
+const { runConversationalAiAgent } = require('../utils/aiLlmAgent');
 
 const router = express.Router();
 
@@ -13,7 +13,7 @@ router.post('/prompt', requireAuth, async (req, res, next) => {
     }
 
     const trackingBaseUrl = req.headers.origin || process.env.CLIENT_URL || '';
-    const result = await processAgentPrompt({
+    const result = await runConversationalAiAgent({
       prompt: String(prompt).trim(),
       admin: req.admin,
       context,

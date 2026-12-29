@@ -19,6 +19,10 @@ const {
   extractMobile,
 } = require('../src/utils/aiAgentEngine');
 const {
+  TOOL_DEFINITIONS,
+  PROVIDER_DEFAULTS,
+} = require('../src/utils/aiLlmAgent');
+const {
   getSuggestedPrice,
   CLOTHING_CATEGORIES,
   ACTIVE_SERVICE_TYPES,
@@ -131,6 +135,9 @@ async function runVerification() {
   const shopSettings = new ShopSettings({
     adminWhatsappNumber: '9876543210',
     whatsappProvider: 'whatsapp_web',
+    aiProvider: 'groq',
+    aiModel: 'llama-3.3-70b-versatile',
+    aiApiKey: 'test-key',
   });
   await shopSettings.validate();
 
@@ -176,6 +183,11 @@ async function runVerification() {
   assert.strictEqual(parsedItems[2].category, 'Saree');
   assert.strictEqual(parsedItems[2].serviceType, 'Steam Iron');
   assert.strictEqual(parsedItems[2].pricePerItem, 70);
+
+  console.log('8. Verifying ChatGPT-style Multi-Provider LLM Tool Definitions...');
+  assert.strictEqual(TOOL_DEFINITIONS.length, 9);
+  assert(PROVIDER_DEFAULTS.groq && PROVIDER_DEFAULTS.groq.url.includes('groq.com'));
+  assert(PROVIDER_DEFAULTS.gemini && PROVIDER_DEFAULTS.gemini.url.includes('generativelanguage.googleapis.com'));
 
   console.log('ALL MODULE & DOMAIN VERIFICATION CHECKS PASSED!');
 }

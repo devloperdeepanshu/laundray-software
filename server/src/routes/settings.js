@@ -24,6 +24,10 @@ function sanitizeSettingsResponse(doc) {
     webhookUrl: doc.webhookUrl || '',
     hasMetaAccessToken: Boolean(doc.metaAccessToken),
     hasWebhookSecret: Boolean(doc.webhookSecret),
+    aiProvider: doc.aiProvider || 'inhouse',
+    aiModel: doc.aiModel || '',
+    aiBaseUrl: doc.aiBaseUrl || '',
+    hasAiApiKey: Boolean(doc.aiApiKey),
     updatedAt: doc.updatedAt,
   };
 }
@@ -56,6 +60,10 @@ router.put('/', requireAuth, async (req, res, next) => {
       metaTemplateName,
       webhookUrl,
       webhookSecret,
+      aiProvider,
+      aiModel,
+      aiApiKey,
+      aiBaseUrl,
     } = req.body || {};
 
     if (shopName !== undefined) settings.shopName = String(shopName).trim();
@@ -92,6 +100,18 @@ router.put('/', requireAuth, async (req, res, next) => {
     }
     if (webhookSecret !== undefined && String(webhookSecret).trim()) {
       settings.webhookSecret = String(webhookSecret).trim();
+    }
+    if (['inhouse', 'groq', 'gemini', 'openrouter', 'ollama', 'openai_compatible'].includes(aiProvider)) {
+      settings.aiProvider = aiProvider;
+    }
+    if (aiModel !== undefined) {
+      settings.aiModel = String(aiModel).trim();
+    }
+    if (aiBaseUrl !== undefined) {
+      settings.aiBaseUrl = String(aiBaseUrl).trim();
+    }
+    if (aiApiKey !== undefined && String(aiApiKey).trim()) {
+      settings.aiApiKey = String(aiApiKey).trim();
     }
 
     await settings.save();

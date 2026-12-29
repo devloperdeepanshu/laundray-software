@@ -10,11 +10,12 @@ import {
   Mic,
   MicOff,
   RotateCcw,
+  Settings,
   User,
   Wallet,
   ShoppingBag,
 } from 'lucide-react';
-import { agentApi } from '../../services/api';
+import { agentApi, settingsApi } from '../../services/api';
 import { formatCurrency, formatDate } from '../../config/constants';
 import StatusBadge from '../../components/common/StatusBadge';
 import GarmentVisual from '../../components/common/GarmentVisual';
@@ -65,8 +66,9 @@ const INITIAL_MESSAGE = {
   id: 'welcome',
   role: 'assistant',
   text:
-    'Namaste! I am your **Xpress In-House AI Agent** (powered by your own backend API — no external OpenAI/Gemini APIs).\n' +
-    'Give me any prompt in **English or Hinglish** to **create orders**, **find orders**, **read order lists**, **update statuses**, **collect payments**, or **check revenue**!',
+    'Namaste! I am your **Xpress ChatGPT-Style AI Agent**.\n' +
+    'Chat naturally in **English or Hinglish** to **create orders**, **find orders**, **read order lists**, **update statuses**, **collect payments**, or **check revenue**.\n' +
+    'Connect a free **Groq** or **Google Gemini** key in **Settings** anytime for full ChatGPT-level reasoning (with automatic in-house fallback).',
 };
 
 export default function AiAgentPage() {
@@ -75,9 +77,27 @@ export default function AiAgentPage() {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [agentContext, setAgentContext] = useState(null);
+  const [activeEngine, setActiveEngine] = useState('Xpress NLP Engine');
   const [listening, setListening] = useState(false);
   const bottomRef = useRef(null);
   const recognitionRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    settingsApi
+      .get()
+      .then((res) => {
+        if (!active || !res?.settings) return;
+        const s = res.settings;
+        if (s.aiProvider && s.aiProvider !== 'inhouse') {
+          setActiveEngine(s.aiModel ? `${s.aiProvider} · ${s.aiModel}` : s.aiProvider);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const SpeechRecognition =
     typeof window !== 'undefined' &&
@@ -97,13 +117,31 @@ export default function AiAgentPage() {
       text: clean,
     };
 
+    const history = messages
+      .filter((m) => m.id !== 'welcome' && m.text)
+      .slice(-8)
+      .map((m) => ({
+        role: m.role === 'user' ? 'user' : 'assistant',
+        content: m.text,
+      }));
+
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setSending(true);
 
     try {
-      const res = await agentApi.sendPrompt(clean, agentContext);
+      const res = await agentApi.sendPrompt(clean, {
+        ...(agentContext || {}),
+        history,
+      });
       setAgentContext(res.context || null);
+      if (res.providerUsed) {
+        setActiveEngine(
+          res.modelUsed && res.providerUsed !== 'inhouse'
+            ? `${res.providerUsed} · ${res.modelUsed}`
+            : res.modelUsed || res.providerUsed
+        );
+      }
       setMessages((prev) => [
         ...prev,
         {
@@ -176,7 +214,7 @@ export default function AiAgentPage() {
                 Xpress AI Agent
               </h1>
               <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                100% In-House API
+                {activeEngine}
               </span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -185,14 +223,25 @@ export default function AiAgentPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleReset}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">New Chat</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            to="/admin/settings"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            title="Configure Free AI API Key"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">AI Key</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">New Chat</span>
+          </button>
+        </div>
       </div>
 
       {/* Chat Messages Area */}

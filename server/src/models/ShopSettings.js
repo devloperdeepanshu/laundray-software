@@ -73,6 +73,27 @@ const ShopSettingsSchema = new mongoose.Schema(
       trim: true,
       select: false,
     },
+    aiProvider: {
+      type: String,
+      enum: ['inhouse', 'groq', 'gemini', 'openrouter', 'ollama', 'openai_compatible'],
+      default: 'inhouse',
+    },
+    aiModel: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    aiApiKey: {
+      type: String,
+      default: '',
+      trim: true,
+      select: false,
+    },
+    aiBaseUrl: {
+      type: String,
+      default: '',
+      trim: true,
+    },
   },
   { timestamps: true }
 );
@@ -80,7 +101,7 @@ const ShopSettingsSchema = new mongoose.Schema(
 ShopSettingsSchema.statics.getSettings = async function getSettings({ includeSecrets = false } = {}) {
   const query = this.findOne({ key: 'default' });
   if (includeSecrets) {
-    query.select('+metaAccessToken +webhookSecret');
+    query.select('+metaAccessToken +webhookSecret +aiApiKey');
   }
   let doc = await query;
   if (!doc) {
