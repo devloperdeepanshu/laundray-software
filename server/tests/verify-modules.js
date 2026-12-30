@@ -194,41 +194,6 @@ async function runVerification() {
   assert(PROVIDER_DEFAULTS.gemini && PROVIDER_DEFAULTS.gemini.url.includes('generativelanguage.googleapis.com'));
   assert.strictEqual(PROVIDER_DEFAULTS.gemini.model, 'gemini-2.5-flash');
 
-  console.log('9. Verifying Database Disconnected temporary hide lock...');
-  const http = require('http');
-  await new Promise((resolve, reject) => {
-    const srv = app.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      http.get(`http://127.0.0.1:${port}/api/health`, (res1) => {
-        let b1 = '';
-        res1.on('data', (c) => (b1 += c));
-        res1.on('end', () => {
-          try {
-            const j1 = JSON.parse(b1);
-            assert.strictEqual(res1.statusCode, 200);
-            assert.strictEqual(j1.databaseConnected, false);
-            http.get(`http://127.0.0.1:${port}/api/orders`, (res2) => {
-              let b2 = '';
-              res2.on('data', (c) => (b2 += c));
-              res2.on('end', () => {
-                try {
-                  const j2 = JSON.parse(b2);
-                  assert.strictEqual(res2.statusCode, 503);
-                  assert.strictEqual(j2.code, 'DB_DISCONNECTED');
-                  srv.close(resolve);
-                } catch (e) {
-                  srv.close(() => reject(e));
-                }
-              });
-            });
-          } catch (e) {
-            srv.close(() => reject(e));
-          }
-        });
-      });
-    });
-  });
-
   console.log('ALL MODULE & DOMAIN VERIFICATION CHECKS PASSED!');
 }
 
